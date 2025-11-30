@@ -807,11 +807,12 @@ const BridgeInventoryManagement = ({ onNotification }) => {
 
   return (
     <Box>
-      <Box display="flex" justifyContent="space-between" alignItems="center" mb={3}>
+      <Box sx={BRIDGE_STYLES.HEADER_CONTAINER}>
         <Typography variant="h4" sx={{ fontWeight: 'bold' }}>
           Inventory Management
         </Typography>
-        <Box display="flex" gap={1}>
+        {/* Buttons moved below title to match requested layout */}
+        <Box display="flex" gap={1} sx={{ mt: 2 }}>
           <Button
             variant="contained"
             startIcon={<AddIcon />}
@@ -836,6 +837,53 @@ const BridgeInventoryManagement = ({ onNotification }) => {
 
       {activeTab === 0 && (
         <>
+          {/* Search and Filters */}
+          <Grid container spacing={2} sx={{ mb: 2, alignItems: 'center' }}>
+            <Grid item xs={12} md={6} lg={6}>
+              <TextField
+                fullWidth
+                label="Search inventory..."
+                variant="outlined"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                InputProps={{
+                  startAdornment: <SearchIcon sx={{ mr: 1, color: 'text.secondary' }} />,
+                }}
+              />
+            </Grid>
+            <Grid item xs={12} md={3} lg={3}>
+              <FormControl fullWidth>
+                <InputLabel>Shipping Status</InputLabel>
+                <Select
+                  value={selectedShippingStatus}
+                  onChange={(e) => setSelectedShippingStatus(e.target.value)}
+                  label="Shipping Status"
+                >
+                  <MenuItem value="all">All Status</MenuItem>
+                  {SHIPPING_STATUSES.map(status => (
+                    <MenuItem key={status} value={status}>{status}</MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            </Grid>
+            <Grid item xs={12} md={3} lg={3}>
+              <FormControl fullWidth>
+                <InputLabel>Location Area</InputLabel>
+                <Select
+                  value={selectedLocation}
+                  onChange={(e) => setSelectedLocation(e.target.value)}
+                  label="Location Area"
+                >
+                  <MenuItem value="all">All Areas</MenuItem>
+                  <MenuItem value="A">Area A</MenuItem>
+                  <MenuItem value="B">Area B</MenuItem>
+                  <MenuItem value="C">Area C</MenuItem>
+                  <MenuItem value="D">Area D</MenuItem>
+                </Select>
+              </FormControl>
+            </Grid>
+          </Grid>
+
           {/* Statistics Cards */}
           <Grid container spacing={1.5} sx={{ mb: 3 }}>
             <Grid item xs={12} sm={6} md={2.4} lg={2.4} xl={2.4}>
