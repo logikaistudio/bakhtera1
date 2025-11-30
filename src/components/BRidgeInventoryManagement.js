@@ -23,7 +23,11 @@ import {
   Tabs,
   Tab,
   IconButton,
-  Chip
+  Chip,
+  Card,
+  CardContent,
+  Collapse,
+  Autocomplete
 } from '@mui/material';
 import {
   Add as AddIcon,
@@ -31,14 +35,24 @@ import {
   Delete as DeleteIcon,
   Search as SearchIcon,
   Inventory as InventoryIcon,
+  LocalShipping as ShippingIcon,
+  Assignment as DocumentIcon,
+  LocationOn as LocationIcon,
+  ExpandMore as ExpandMoreIcon,
+  ExpandLess as ExpandLessIcon
 } from '@mui/icons-material';
 
 import notificationService from '../services/notificationService';
-import BridgeHeader from './BridgeHeader';
+import customerService from '../services/customerService';
 import BridgeStatCard from './BridgeStatCard';
-import { fetchItems, createItem, createMovement, fetchInventoryMovements } from '../services/kepabeananService';
+import { BRIDGE_COLORS, BRIDGE_STYLES, BRIDGE_TYPOGRAPHY } from '../styles/bridgeStyles';
+import { fetchItems, createItem, createMovement, updateMovement, fetchInventoryMovements } from '../services/kepabeananService';
+import syncService from '../services/RealTimeSyncService.js';
+import dataSyncService from '../services/dataSync.js';
+import mutationTrackingService from '../services/mutationTrackingService.js';
 import WarehouseManagement from './WarehouseManagement';
 
+// Constants
 const BC_TYPES = [
   'BC 2.5',
   'BC 2.6.1',
@@ -56,22 +70,79 @@ const SHIPPING_STATUSES = [
   'Domestic Sales'
 ];
 
-const CUSTOMS_STATUSES = [
-  'Import',
-  'Export',
-  'TPPB_PENDING',
-  'TPPB_APPROVED_FOR_SALE',
-  'TPPB_APPROVED_FOR_REEXPORT',
-  'TPPB_TRANSFERRED',
-  'TPPB_RETURNED',
-  'TPPB_CLEARED'
+const STATUS_BARANG_OPTIONS = [
+  'masuk warehouse',
+  'event',
+  'mutasi antar tppB',
+  'penjualan dalam negeri',
+  'import',
+  're export'
 ];
-
-const APPROVAL_STATUSES = ['pending', 'approved', 'rejected', 'for_inspection'];
 
 const CONDITIONS = ['baik', 'rusak', 'cacat'];
 
+// Countries for import/re-export
+const COUNTRIES = [
+  'Afghanistan', 'Albania', 'Algeria', 'Andorra', 'Angola', 'Antigua and Barbuda',
+  'Argentina', 'Armenia', 'Australia', 'Austria', 'Azerbaijan', 'Bahamas',
+  'Bahrain', 'Bangladesh', 'Barbados', 'Belarus', 'Belgium', 'Belize',
+  'Benin', 'Bhutan', 'Bolivia', 'Bosnia and Herzegovina', 'Botswana', 'Brazil',
+  'Brunei', 'Bulgaria', 'Burkina Faso', 'Burundi', 'Cambodia', 'Cameroon',
+  'Canada', 'Cape Verde', 'Central African Republic', 'Chad', 'Chile', 'China',
+  'Colombia', 'Comoros', 'Congo', 'Costa Rica', 'Croatia', 'Cuba', 'Cyprus',
+  'Czech Republic', 'Czechia', 'Denmark', 'Djibouti', 'Dominica', 'Dominican Republic',
+  'East Timor', 'Ecuador', 'Egypt', 'El Salvador', 'Equatorial Guinea', 'Eritrea',
+  'Estonia', 'Ethiopia', 'Fiji', 'Finland', 'France', 'Gabon', 'Gambia', 'Georgia',
+  'Germany', 'Ghana', 'Greece', 'Grenada', 'Guatemala', 'Guinea', 'Guinea-Bissau',
+  'Guyana', 'Haiti', 'Honduras', 'Hong Kong', 'Hungary', 'Iceland', 'India',
+  'Indonesia', 'Iran', 'Iraq', 'Ireland', 'Israel', 'Italy', 'Jamaica', 'Japan',
+  'Jordan', 'Kazakhstan', 'Kenya', 'Kiribati', 'Kosovo', 'Kuwait', 'Kyrgyzstan',
+  'Laos', 'Latvia', 'Lebanon', 'Lesotho', 'Liberia', 'Libya', 'Liechtenstein',
+  'Lithuania', 'Luxembourg', 'Madagascar', 'Malawi', 'Malaysia', 'Maldives',
+  'Mali', 'Malta', 'Marshall Islands', 'Mauritania', 'Mauritius', 'Mexico',
+  'Micronesia', 'Moldova', 'Monaco', 'Mongolia', 'Montenegro', 'Morocco',
+  'Mozambique', 'Myanmar', 'Namibia', 'Nauru', 'Nepal', 'Netherlands',
+  'New Zealand', 'Nicaragua', 'Niger', 'Nigeria', 'North Korea', 'North Macedonia',
+  'Norway', 'Oman', 'Pakistan', 'Palau', 'Palestine', 'Panama', 'Papua New Guinea',
+  'Paraguay', 'Peru', 'Philippines', 'Poland', 'Portugal', 'Qatar', 'Romania',
+  'Russia', 'Rwanda', 'Saint Kitts and Nevis', 'Saint Lucia',
+  'Saint Vincent and the Grenadines', 'Samoa', 'San Marino', 'Sao Tome and Principe',
+  'Saudi Arabia', 'Senegal', 'Serbia', 'Seychelles', 'Sierra Leone', 'Singapore',
+  'Slovakia', 'Slovenia', 'Solomon Islands', 'Somalia', 'South Africa', 'South Korea',
+  'South Sudan', 'Spain', 'Sri Lanka', 'Sudan', 'Suriname', 'Sweden', 'Switzerland',
+  'Syria', 'Taiwan', 'Tajikistan', 'Tanzania', 'Thailand', 'Timor-Leste', 'Togo',
+  'Tonga', 'Trinidad and Tobago', 'Tunisia', 'Turkey', 'Turkmenistan', 'Tuvalu',
+  'Uganda', 'Ukraine', 'United Arab Emirates', 'United Kingdom', 'United States',
+  'Uruguay', 'Uzbekistan', 'Vanuatu', 'Vatican City', 'Venezuela', 'Vietnam',
+  'Yemen', 'Zambia', 'Zimbabwe'
+];
+
+// Major Indonesian Cities
+const INDONESIAN_CITIES = [
+  'Jakarta', 'Surabaya', 'Bandung', 'Medan', 'Semarang', 'Makassar',
+  'Palembang', 'Tangerang', 'Depok', 'Bekasi', 'Denpasar', 'Batam',
+  'Yogyakarta', 'Malang', 'Lampung', 'Pontianak', 'Banjarmasin',
+  'Manado', 'Jayapura', 'Pekanbaru', 'Cirebon', 'Bogor', 'Serang',
+  'Cilegon', 'Karawang', 'Purwakarta', 'Tasikmalaya', 'Garut',
+  'Sukabumi', 'Indramayu', 'Kuningan', 'Majalengka', 'Cimahi',
+  'Subang', 'Sumedang', 'Pangandaran', 'Ciamis', 'Cilacap',
+  'Brebes', 'Tegal', 'Slawi', 'Rembang', 'Kudus', 'Pati',
+  'Blora', 'Grobogan', 'Purwodadi', 'Salatiga', 'Madiun',
+  'Magetan', 'Ngawi', 'Ponorogo', 'Pacitan', 'Wonogiri',
+  'Sragen', 'Karanganyar', 'Solo', 'Klaten', 'Boyolali',
+  'Sukoharjo', 'Teras', 'Sleman', 'Bantul', 'Gunung Kidul',
+  'Wonokromo', 'Tuban', 'Lamongan', 'Gresik', 'Sidoarjo',
+  'Mojokerto', 'Jombang', 'Nganjuk', 'Kediri', 'Tulungagung',
+  'Blitar', 'Situbondo', 'Bondowoso', 'Jember', 'Lumajang',
+  'Probolinggo', 'Pasuruan', 'Mojosari', 'Purbalingga', 'Banjarnegara',
+  'Kebumen', 'Wonosobo', 'Magelang', 'Mungkidan', 'Kota Magelang',
+  'Kota Salatiga', 'Kota Solo', 'Kota Semarang', 'Kota Pekalongan',
+  'Kota Tegal', 'Kota Kediri', 'Kota Blitar', 'Kota Malang',
+  'Kota Surabaya', 'Kota Mojokerto', 'Kota Madiun'
+];
+
 const BridgeInventoryManagement = ({ onNotification }) => {
+  // State management
   const [inventory, setInventory] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedShippingStatus, setSelectedShippingStatus] = useState('all');
@@ -81,238 +152,298 @@ const BridgeInventoryManagement = ({ onNotification }) => {
   const [issueDialogOpen, setIssueDialogOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [activeTab, setActiveTab] = useState(0);
+  const [customers, setCustomers] = useState([]);
+  const [vendors, setVendors] = useState([]);
 
-  const [formData, setFormData] = useState({
+  // Fixed inventory data (constant for each item)
+  const [fixedData, setFixedData] = useState({
+    no_pengajuan: '',
     awb: '',
     bl: '',
-    warehouseEntryDate: '',
-    bcInputType: '',
-    item: '',
-    quantity: 0,
-    location: '',
-    area: '',
-    lot: '',
-    rack: '',
-    consignee: '',
-    shippingStatus: 'Event',
-    description: '',
-    customsStatus: 'Import',
-    relatedDocuments: [],
-    aju_number: '',
-    aju_date: '',
-    golongan: 'barang masuk',
-    masuk_warehouse_date: '',
-    event_date: '',
-    re_export_date: '',
-    // Phase 1: TPPB Core Fields
-    tppb_number: '',
-    tppb_date_start: '',
-    tppb_date_end: '',
-    manifest_number: '',
-    manifest_line_no: '',
+    no_peijinan_bea_cukai: '',
+    kode_barang: '',
+    nama_barang: '',
+    pemilik: '',
+    shipper: '',
     hs_code: '',
-    approval_by: '',
-    approval_date: '',
-    approval_status: 'pending',
-    // Phase 2: Country & Custodian
     country_of_origin: '',
-    export_destination: '',
-    tppb_custodian: '',
-    tppb_contact: '',
-    // Phase 3: Value & Condition
     fob_value: 0,
     cif_value: 0,
-    condition: 'baik',
-    qty_condition_breakdown: '',
-    inspections: []
+    origin: '',
+    destinasi: '',
+    custom_location: ''
   });
 
-  const [itemsList, setItemsList] = useState([]);
-  const [activeTab, setActiveTab] = useState(0);
+  // Dynamic mutation data (changes with each activity)
+  const [mutationData, setMutationData] = useState({
+    jumlah_masuk: 0,
+    jumlah_keluar: 0,
+    jumlah_sisa: 0,
+    status_barang: 'masuk warehouse',
+    tanggal_status: new Date().toISOString().slice(0, 10),
+    jam_status: new Date().toTimeString().slice(0, 5),
+    pic_status: '',
+    nomor_dokumen_pendukung: '',
+    jenis_dokumen_pendukung: '',
+    area: '',
+    row: '',
+    rack: '',
+    dimensi: '',
+    berat: 0,
+    condition: 'baik',
+    notes: ''
+  });
 
-  const handleTabChange = (event, newValue) => {
-    setActiveTab(newValue);
-  };
-
-  // Goods Issue form state
+  // Goods issue form state
   const [issueForm, setIssueForm] = useState({
     doc_type: 'BRIDGE-OUT',
     doc_number: '',
     doc_date: '',
     receipt_number: '',
     location_id: '',
-    items: [] // { inbound_id, item_code, item_name, qty }
+    items: []
   });
 
-  const handleIssueInput = (field) => (e) => setIssueForm(prev => ({ ...prev, [field]: e.target.value }));
+  const [itemsList, setItemsList] = useState([]);
+  const [expandedSections, setExpandedSections] = useState({
+    fixed: true,
+    mutation: true,
+    location: true,
+    documents: true
+  });
 
-  const openIssueDialog = () => {
-    // initialize with blank
-    setIssueForm({ doc_type: 'BRIDGE-OUT', doc_number: '', doc_date: new Date().toISOString().slice(0,10), receipt_number: '', location_id: '', items: [] });
-    setIssueDialogOpen(true);
+  const handleTabChange = (event, newValue) => {
+    setActiveTab(newValue);
   };
 
-  const closeIssueDialog = () => setIssueDialogOpen(false);
-
-  const addIssueLine = () => {
-    setIssueForm(prev => ({ ...prev, items: [...prev.items, { inbound_id: '', item_code: '', item_name: '', qty: 0 }] }));
+  const toggleSection = (section) => {
+    setExpandedSections(prev => ({
+      ...prev,
+      [section]: !prev[section]
+    }));
   };
 
-  const updateIssueLine = (idx, field, value) => {
-    const items = [...issueForm.items];
-    items[idx] = { ...items[idx], [field]: value };
-    setIssueForm(prev => ({ ...prev, items }));
+  // Load customers for pemilik dropdown with improved fallback
+  useEffect(() => {
+    const loadCustomers = async () => {
+      try {
+        // Try to load from dataSync service first (shared state)
+        const dataSyncCustomers = dataSyncService.getCustomerData();
+        if (dataSyncCustomers && Array.isArray(dataSyncCustomers) && dataSyncCustomers.length > 0) {
+          console.log('✓ Loaded customers from dataSync service:', dataSyncCustomers.length);
+          setCustomers(dataSyncCustomers);
+          return;
+        }
+
+        // Try API call
+        const customersList = await customerService.fetchCustomers();
+        if (customersList && Array.isArray(customersList)) {
+          console.log('✓ Loaded customers from API:', customersList.length);
+          setCustomers(customersList);
+          // Update shared state
+          dataSyncService.setCustomerData(customersList);
+          return;
+        }
+      } catch (error) {
+        console.warn('Failed to load customers from API, trying fallback:', error);
+      }
+
+      // Fallback: Load from localStorage or provide default options
+      try {
+        const localData = JSON.parse(localStorage.getItem('bridgeCustomers') || '[]');
+        if (localData && localData.length > 0) {
+          console.log('✓ Loaded customers from localStorage:', localData.length);
+          setCustomers(localData);
+          dataSyncService.setCustomerData(localData);
+        } else {
+          // Provide default customer options to avoid empty dropdown
+          const defaultCustomers = [
+            { id: 'default-1', companyName: 'Walk-in Customer', legalName: 'Individual Customer' },
+            { id: 'default-2', companyName: 'Cash Customer', legalName: 'Individual Customer' }
+          ];
+          console.log('✓ Using default customer options:', defaultCustomers.length);
+          setCustomers(defaultCustomers);
+          dataSyncService.setCustomerData(defaultCustomers);
+        }
+      } catch (localError) {
+        console.warn('Failed to load from localStorage, using empty array:', localError);
+        setCustomers([]);
+      }
+    };
+    loadCustomers();
+  }, []);
+
+  // Load vendors for shipper dropdown
+  useEffect(() => {
+    const loadVendors = async () => {
+      try {
+        // Try to load from dataSync service first (shared state)
+        const dataSyncVendors = dataSyncService.getVendorData();
+        if (dataSyncVendors && Array.isArray(dataSyncVendors) && dataSyncVendors.length > 0) {
+          console.log('✓ Loaded vendors from dataSync service:', dataSyncVendors.length);
+          setVendors(dataSyncVendors);
+          return;
+        }
+      } catch (error) {
+        console.warn('Failed to load vendors from dataSync service:', error);
+      }
+
+      // Fallback: Load from localStorage
+      try {
+        const localData = JSON.parse(localStorage.getItem('bridgeVendorData') || '[]');
+        if (localData && localData.length > 0) {
+          console.log('✓ Loaded vendors from localStorage:', localData.length);
+          setVendors(localData);
+          dataSyncService.setVendorData(localData);
+        } else {
+          console.log('✓ No vendor data found, using empty array');
+          setVendors([]);
+        }
+      } catch (localError) {
+        console.warn('Failed to load from localStorage, using empty array:', localError);
+        setVendors([]);
+      }
+    };
+    loadVendors();
+  }, []);
+
+  // Generate automatic submission number
+  const generateNoPengajuan = () => {
+    const year = new Date().getFullYear().toString().slice(-2);
+    const month = (new Date().getMonth() + 1).toString().padStart(2, '0');
+    const date = new Date().getDate().toString().padStart(2, '0');
+    const random = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
+    return `BBR-${year}${month}${date}${random}`;
   };
 
-  const removeIssueLine = (idx) => {
-    const items = [...issueForm.items];
-    items.splice(idx, 1);
-    setIssueForm(prev => ({ ...prev, items }));
+  const getExistingNoPengajuan = () => {
+    return inventory.map(item => item.no_pengajuan).filter(Boolean);
   };
 
-  const handleSaveIssue = async () => {
-    try {
-      setLoading(true);
-      // Build payload: items[] with movement_type OUT
-      const payload = { doc_type: issueForm.doc_type, doc_number: issueForm.doc_number || `OUT-${Date.now()}`, doc_date: issueForm.doc_date, receipt_number: issueForm.receipt_number, location_id: issueForm.location_id, items: issueForm.items.map(it => ({ item_code: it.item_code, item_name: it.item_name, qty: Number(it.qty || 0), movement_type: 'OUT', reference_id: it.inbound_id })) };
-      await createMovement(payload);
-      const apiResp = await fetchInventoryMovements();
-      if (apiResp && Array.isArray(apiResp.rows)) setInventory(apiResp.rows.map(mapMovementToInventory));
-      closeIssueDialog();
-    } catch (err) {
-      console.error('Failed to create issue movement', err);
-      alert('Failed to create goods issue: ' + (err.message || err));
-    } finally {
-      setLoading(false);
+  const generateUniqueNoPengajuan = () => {
+    let noPengajuan;
+    const existing = getExistingNoPengajuan();
+    
+    do {
+      noPengajuan = generateNoPengajuan();
+    } while (existing.includes(noPengajuan));
+    
+    return noPengajuan;
+  };
+
+  // Get location options based on status_barang
+  const getLocationOptions = () => {
+    if (!mutationData.status_barang) return [];
+    
+    const status = mutationData.status_barang.toLowerCase();
+    if (status === 'import' || status === 're export') {
+      return COUNTRIES;
+    } else if (status === 'penjualan dalam negeri') {
+      return INDONESIAN_CITIES;
+    } else if (status === 'mutasi antar tppB') {
+      return []; // Empty array for manual entry
+    }
+    return [];
+  };
+
+  const getLocationFieldType = () => {
+    const status = mutationData.status_barang.toLowerCase();
+    if (status === 'import' || status === 're export') {
+      return 'autocomplete'; // Countries dropdown
+    } else if (status === 'penjualan dalam negeri') {
+      return 'autocomplete'; // Cities dropdown
+    } else if (status === 'mutasi antar tppB') {
+      return 'textfield'; // Manual entry
+    }
+    return 'none';
+  };
+  const handleFixedInputChange = (field) => (event) => {
+    const value = event.target.value;
+    setFixedData(prev => ({
+      ...prev,
+      [field]: value
+    }));
+  };
+
+  // Mutation data handlers
+  const handleMutationInputChange = (field) => (event) => {
+    const value = event.target.value;
+    setMutationData(prev => ({
+      ...prev,
+      [field]: value
+    }));
+
+    // Auto-calculate remaining quantity
+    if (field === 'jumlah_masuk' || field === 'jumlah_keluar') {
+      const masuk = field === 'jumlah_masuk' ? Number(value || 0) : mutationData.jumlah_masuk || 0;
+      const keluar = field === 'jumlah_keluar' ? Number(value || 0) : mutationData.jumlah_keluar || 0;
+      setMutationData(prev => ({
+        ...prev,
+        [field]: value,
+        jumlah_sisa: masuk - keluar
+      }));
     }
   };
 
-  const createSampleInventory = () => [
-    {
-      id: 'INV-2024-001',
-      awb: 'AWB-2024-001-AB',
-      bl: 'BL-2024-001',
-      warehouseEntryDate: '2024-11-10',
-      bcInputType: 'BC 2.5',
-      item: 'Professional Wireless Microphone System',
-      quantity: 24,
-      location: 'Area A/01/05',
-      area: 'A',
-      lot: '01',
-      rack: '05',
-      consignee: 'PT. Event Pro Indonesia',
-      shippingStatus: 'Event',
-      description: 'Professional 4-channel wireless microphone system with handheld and lavalier options for corporate events',
-      customsStatus: 'Import',
-      relatedDocuments: ['BC2024/0001/001', 'Customs Declaration 001'],
-      module: 'BRIDGE',
-      moduleType: 'inventory_management',
-      createdAt: '2024-11-10T08:30:00Z',
-      updatedAt: '2024-11-10T08:30:00Z'
-    },
-    {
-      id: 'INV-2024-002',
-      awb: 'AWB-2024-002-CD',
-      bl: 'BL-2024-002',
-      warehouseEntryDate: '2024-11-12',
-      bcInputType: 'BC 2.6.1',
-      item: 'LED Spot Light Set',
-      quantity: 18,
-      location: 'Area B/03/12',
-      area: 'B',
-      lot: '03',
-      rack: '12',
-      consignee: 'CV. Lighting Solutions',
-      shippingStatus: 'Ready to Ship',
-      description: 'Quad-color LED spot lights with DMX control for professional event lighting installations',
-      customsStatus: 'Import',
-      relatedDocuments: ['BC2024/0002/001', 'Import Permit 002'],
-      module: 'BRIDGE',
-      moduleType: 'inventory_management',
-      createdAt: '2024-11-12T10:15:00Z',
-      updatedAt: '2024-11-12T10:15:00Z'
-    },
-    {
-      id: 'INV-2024-003',
-      awb: 'AWB-2024-003-EF',
-      bl: 'BL-2024-003',
-      warehouseEntryDate: '2024-11-13',
-      bcInputType: 'BC 3.0',
-      item: 'Commercial Grade Folding Chairs',
-      quantity: 150,
-      location: 'Area C/05/08',
-      area: 'C',
-      lot: '05',
-      rack: '08',
-      consignee: 'PT. Event Furniture Solutions',
-      shippingStatus: 'Domestic Sales',
-      description: 'Commercial grade steel frame folding chairs with vinyl upholstery for venue seating arrangements',
-      customsStatus: 'Import',
-      relatedDocuments: ['BC2024/0003/001', 'Re-export Document 003'],
-      module: 'BRIDGE',
-      moduleType: 'inventory_management',
-      createdAt: '2024-11-13T14:20:00Z',
-      updatedAt: '2024-11-13T14:20:00Z'
-    },
-    {
-      id: 'INV-2024-004',
-      awb: 'AWB-2024-004-GH',
-      bl: 'BL-2024-004',
-      warehouseEntryDate: '2024-11-13',
-      bcInputType: 'BC 4.1',
-      item: '4K Professional Projector',
-      quantity: 8,
-      location: 'Area A/02/15',
-      area: 'A',
-      lot: '02',
-      rack: '15',
-      consignee: 'PT. Visual Technology Solutions',
-      shippingStatus: 'Event',
-      description: 'High-resolution 4K laser projector for large venue presentations and corporate showcases',
-      customsStatus: 'Export',
-      relatedDocuments: ['BC2024/0004/001', 'Export License 004'],
-      module: 'BRIDGE',
-      moduleType: 'inventory_management',
-      createdAt: '2024-11-13T16:45:00Z',
-      updatedAt: '2024-11-13T16:45:00Z'
-    },
-    {
-      id: 'INV-2024-005',
-      awb: 'AWB-2024-005-IJ',
-      bl: 'BL-2024-005',
-      warehouseEntryDate: '2024-11-13',
-      bcInputType: 'BC 2.8',
-      item: 'Modular Platform Staging System',
-      quantity: 32,
-      location: 'Area D/01/20',
-      area: 'D',
-      lot: '01',
-      rack: '20',
-      consignee: 'PT. Stage Pro Equipment',
-      shippingStatus: 'Ready to Ship',
-      description: 'Modular aluminum platform staging system with adjustable height for outdoor and indoor events',
-      customsStatus: 'Import',
-      relatedDocuments: ['BC2024/0005/001', 'Bonded Warehouse Transfer 005'],
-      module: 'BRIDGE',
-      moduleType: 'inventory_management',
-      createdAt: '2024-11-13T18:30:00Z',
-      updatedAt: '2024-11-13T18:30:00Z'
-    }
-  ];
+  const updateLocation = (area, row, rack) => {
+    setMutationData(prev => ({
+      ...prev,
+      area,
+      row,
+      rack
+    }));
+  };
 
   const loadData = async () => {
     setLoading(true);
     try {
-      const apiResp = await fetchInventoryMovements();
-      if (apiResp && Array.isArray(apiResp.rows)) {
-        const mapped = apiResp.rows.map(mapMovementToInventory);
-        setInventory(mapped);
-      } else {
+      // Try to load from dataSync service first (shared state)
+      const dataSyncInventory = dataSyncService.getInventoryData();
+      if (dataSyncInventory && dataSyncInventory.length > 0) {
+        console.log('✓ Loaded inventory from dataSync service:', dataSyncInventory.length);
+        setInventory(dataSyncInventory);
+        setLoading(false);
+        return;
+      }
+
+      // Try API call
+      try {
+        await syncService.syncPendingChanges();
+        const apiResp = await fetchInventoryMovements();
+        if (apiResp && Array.isArray(apiResp.rows)) {
+          const mapped = apiResp.rows.map(mapMovementToInventory);
+          setInventory(mapped);
+          dataSyncService.setInventoryData(mapped);
+          console.log('✅ Inventory data loaded successfully from API:', mapped.length, 'items');
+          setLoading(false);
+          return;
+        }
+      } catch (apiError) {
+        console.warn('API call failed, trying fallback:', apiError.message);
+      }
+
+      // Fallback to localStorage
+      try {
+        const localData = JSON.parse(localStorage.getItem('bridgeInventory') || '[]');
+        if (localData && localData.length > 0) {
+          console.log('✓ Loaded inventory from localStorage:', localData.length);
+          setInventory(localData);
+          dataSyncService.setInventoryData(localData);
+        } else {
+          console.log('✓ No inventory data found, using empty array');
+          setInventory([]);
+          dataSyncService.setInventoryData([]);
+        }
+      } catch (localError) {
+        console.warn('Failed to load from localStorage:', localError);
         setInventory([]);
+        dataSyncService.setInventoryData([]);
       }
     } catch (error) {
-      console.error('Error loading inventory data from API:', error);
+      console.error('Error loading inventory data:', error);
       setInventory([]);
+      dataSyncService.setInventoryData([]);
     } finally {
       setLoading(false);
     }
@@ -321,21 +452,37 @@ const BridgeInventoryManagement = ({ onNotification }) => {
   function mapMovementToInventory(m) {
     return {
       id: m.id,
+      no_pengajuan: m.no_pengajuan || '',
       awb: m.receipt_number || '',
       bl: m.doc_number || '',
+      no_peijinan_bea_cukai: m.no_peijinan_bea_cukai || '',
+      kode_barang: m.kode_barang || '',
+      nama_barang: m.nama_barang || '',
+      jumlah_masuk: Number(m.jumlah_masuk || 0),
+      jumlah_keluar: Number(m.jumlah_keluar || 0),
+      jumlah_sisa: Number(m.jumlah_sisa || m.qty || 0),
+      status_barang: m.status_barang || 'masuk warehouse',
+      tanggal_status: m.tanggal_status || '',
+      jam_status: m.jam_status || '',
+      pic_status: m.pic_status || '',
+      nomor_dokumen_pendukung: m.nomor_dokumen_pendukung || '',
+      jenis_dokumen_pendukung: m.jenis_dokumen_pendukung || '',
+      area: m.area || '',
+      row: m.row || '',
+      rack: m.rack || '',
+      lokasi: [m.area, m.row, m.rack].filter(Boolean).join('/') || '',
+      dimensi: m.dimensi || '',
+      berat: Number(m.berat || 0),
+      condition: m.condition || 'baik',
       warehouseEntryDate: m.doc_date || '',
       bcInputType: m.doc_type || '',
       item: `${m.item_code || ''}${m.item_code && m.item_name ? ' - ' : ''}${m.item_name || ''}`,
       quantity: Number(m.qty || 0),
-      location: '',
-      area: '',
-      lot: '',
-      rack: '',
+      location: [m.area, m.row, m.rack].filter(Boolean).join('/') || '',
       consignee: m.sender_name || '',
       shippingStatus: 'Event',
       description: m.note || '',
       customsStatus: m.source && m.source.toLowerCase().includes('pib') ? 'Import' : 'Import',
-      relatedDocuments: [],
       module: 'INVENTORY',
       moduleType: 'inventory_movement',
       createdAt: m.created_at || new Date().toISOString(),
@@ -344,16 +491,12 @@ const BridgeInventoryManagement = ({ onNotification }) => {
   }
 
   useEffect(() => {
-    // Do not automatically clear the inventory database on mount.
-    // Load existing data; if none exists, seed with sample inventory.
     loadData();
-    // fetch master items from inventory service
     (async () => {
       try {
         const itemsResp = await fetchItems();
         setItemsList(itemsResp.rows || []);
       } catch (e) {
-        // silent fallback
         console.warn('Failed to fetch master items', e);
       }
     })();
@@ -381,59 +524,65 @@ const BridgeInventoryManagement = ({ onNotification }) => {
       'Ready to Ship': 0,
       'Domestic Sales': 0
     };
-    const customsStatusCounts = {
-      'Import': 0,
-      'Export': 0
-    };
 
     inventory.forEach(item => {
       shippingStatusCounts[item.shippingStatus] = (shippingStatusCounts[item.shippingStatus] || 0) + 1;
-      customsStatusCounts[item.customsStatus] = (customsStatusCounts[item.customsStatus] || 0) + 1;
     });
 
-    return { totalItems, shippingStatusCounts, customsStatusCounts };
+    return { totalItems, shippingStatusCounts };
   };
 
   const stats = getStats();
-
-  const handleInputChange = (field) => (event) => {
-    const value = event.target.value;
-    setFormData(prev => ({
-      ...prev,
-      [field]: value
-    }));
-  };
-
-  const updateLocation = (area, lot, rack) => {
-    const location = [area, lot, rack].filter(Boolean).join('/');
-    setFormData(prev => ({
-      ...prev,
-      area,
-      lot,
-      rack,
-      location: location
-    }));
-  };
 
   const handleSave = async () => {
     try {
       setLoading(true);
 
-      // AWB & BL are now optional; only item and consignee are required
-      if (!formData.item || !formData.consignee) {
+      // Combine fixed and mutation data
+      const combinedData = {
+        ...fixedData,
+        ...mutationData,
+        quantity: mutationData.jumlah_sisa,
+        location: [mutationData.area, mutationData.row, mutationData.rack].filter(Boolean).join('/'),
+        createdAt: selectedItem ? fixedData.createdAt : new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+
+      // Validation
+      if (!combinedData.nama_barang && !combinedData.item) {
         setLoading(false);
+        alert('Nama Barang is required');
         return;
       }
 
-      // Extract item_code and item_name from form
+      // Extract item_code and item_name
       let item_code = null;
-      let item_name = formData.item || '';
-      const mm = String(formData.item).match(/^([A-Z0-9\-]+)\s*-\s*(.+)$/i);
+      let item_name = combinedData.nama_barang || combinedData.item || '';
+      const mm = String(combinedData.kode_barang || combinedData.item).match(/^([A-Z0-9\-]+)\s*-\s*(.+)$/i);
       if (mm) { 
         item_code = mm[1]; 
         item_name = mm[2]; 
       }
       if (!item_code) item_code = `MAN-${Date.now()}-${Math.random().toString(36).slice(2,6)}`;
+
+      const movementData = {
+        doc_type: combinedData.bcInputType || 'BRIDGE',
+        doc_number: combinedData.bl || '',
+        doc_date: combinedData.warehouseEntryDate || new Date().toISOString().slice(0, 10),
+        receipt_number: combinedData.awb || '',
+        receipt_date: combinedData.warehouseEntryDate || null,
+        sender_name: combinedData.consignee || combinedData.pemilik || '',
+        item_code,
+        item_name,
+        qty: Number(combinedData.quantity || 0),
+        unit: '',
+        value_amount: 0,
+        value_currency: 'IDR',
+        movement_type: 'IN',
+        source: 'BRIDGE',
+        note: combinedData.description || combinedData.notes || '',
+        ...combinedData
+      };
 
       // Create/update master item
       try { 
@@ -442,63 +591,104 @@ const BridgeInventoryManagement = ({ onNotification }) => {
         /* ignore duplicate item */ 
       }
 
-      // Create movement record with Phase 1-3 fields
-      await createMovement({
-        doc_type: formData.bcInputType || 'BRIDGE',
-        doc_number: formData.bl || `AUTO-${Date.now()}`,
-        doc_date: formData.warehouseEntryDate || new Date().toISOString().slice(0, 10),
-        receipt_number: formData.awb || `AUTO-AWB-${Date.now()}`,
-        receipt_date: formData.warehouseEntryDate || null,
-        sender_name: formData.consignee || '',
-        item_code,
-        item_name,
-        qty: Number(formData.quantity || 0),
-        unit: '',
-        value_amount: 0,
-        value_currency: 'IDR',
-        movement_type: 'IN',
-        source: 'BRIDGE',
-        note: formData.description || '',
-        // Phase 1: AJU & Golongan
-        aju_number: formData.aju_number || '',
-        aju_date: formData.aju_date || '',
-        golongan: formData.golongan || 'barang masuk',
-        masuk_warehouse_date: formData.masuk_warehouse_date || '',
-        event_date: formData.event_date || '',
-        re_export_date: formData.re_export_date || '',
-        // Phase 1: TPPB Core
-        tppb_number: formData.tppb_number || '',
-        tppb_date_start: formData.tppb_date_start || '',
-        tppb_date_end: formData.tppb_date_end || '',
-        manifest_number: formData.manifest_number || '',
-        manifest_line_no: formData.manifest_line_no || '',
-        hs_code: formData.hs_code || '',
-        approval_by: formData.approval_by || '',
-        approval_date: formData.approval_date || '',
-        approval_status: formData.approval_status || 'pending',
-        // Phase 2: Country & Custodian
-        country_of_origin: formData.country_of_origin || '',
-        export_destination: formData.export_destination || '',
-        tppb_custodian: formData.tppb_custodian || '',
-        tppb_contact: formData.tppb_contact || '',
-        // Phase 3: Value & Condition
-        fob_value: Number(formData.fob_value || 0),
-        cif_value: Number(formData.cif_value || 0),
-        condition: formData.condition || 'baik',
-        qty_condition_breakdown: formData.qty_condition_breakdown || '',
-        inspections: formData.inspections || []
-      });
+      let result;
+      let apiCallSucceeded = false;
 
-      // Reload data from API
-      const apiResp = await fetchInventoryMovements();
-      if (apiResp && Array.isArray(apiResp.rows)) {
-        setInventory(apiResp.rows.map(mapMovementToInventory));
+      // Try API call first
+      try {
+        if (selectedItem && selectedItem.id) {
+          console.log('Updating existing inventory item via API:', selectedItem.id);
+          result = await updateMovement(selectedItem.id, movementData);
+          syncService.queueSyncEvent('inventory', 'update', movementData, selectedItem.id);
+          apiCallSucceeded = true;
+        } else {
+          console.log('Creating new inventory item via API');
+          result = await createMovement(movementData);
+          const newId = result.id || `temp-${Date.now()}`;
+          syncService.queueSyncEvent('inventory', 'create', movementData, newId);
+          apiCallSucceeded = true;
+        }
+      } catch (apiError) {
+        console.warn('API call failed, using localStorage fallback:', apiError.message);
+        
+        // Fallback to localStorage when API is not available
+        const localInventory = dataSyncService.getInventoryData() || [];
+        let updatedInventory;
+        
+        if (selectedItem && selectedItem.id) {
+          // Update existing item
+          updatedInventory = localInventory.map(item => 
+            item.id === selectedItem.id ? { ...item, ...movementData, id: selectedItem.id } : item
+          );
+        } else {
+          // Add new item
+          const newItem = {
+            ...movementData,
+            id: `local-${Date.now()}`,
+            consignee: combinedData.pemilik || '',
+            owner: combinedData.pemilik || '',
+            shippingStatus: 'Event',
+            customsStatus: 'Import',
+            module: 'INVENTORY',
+            moduleType: 'inventory_movement',
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString()
+          };
+          updatedInventory = [...localInventory, newItem];
+        }
+        
+        // Save to localStorage and state
+        localStorage.setItem('bridgeInventory', JSON.stringify(updatedInventory));
+        dataSyncService.setInventoryData(updatedInventory);
+        setInventory(updatedInventory);
+        
+        result = { success: true, local: true };
+        console.log('✓ Inventory item saved to localStorage successfully');
+      }
+
+      // Try to refresh data from API, but don't fail if it doesn't work
+      try {
+        const apiResp = await fetchInventoryMovements();
+        if (apiResp && Array.isArray(apiResp.rows)) {
+          const updatedInventory = apiResp.rows.map(mapMovementToInventory);
+          setInventory(updatedInventory);
+          dataSyncService.setInventoryData(updatedInventory);
+        }
+      } catch (refreshError) {
+        console.warn('Failed to refresh from API after save:', refreshError.message);
+        // Don't fail the operation, just log the warning
+      }
+
+      // Show success message
+      if (onNotification) {
+        onNotification({
+          type: 'success',
+          message: apiCallSucceeded 
+            ? (selectedItem ? 'Inventory item updated successfully' : 'Inventory item created successfully')
+            : 'Inventory item saved locally (API unavailable)',
+          timestamp: new Date().toISOString()
+        });
+      } else {
+        // Fallback notification
+        alert(apiCallSucceeded 
+          ? (selectedItem ? 'Inventory item updated successfully' : 'Inventory item created successfully')
+          : 'Inventory item saved locally (API unavailable)');
       }
 
       handleCloseDialog();
     } catch (error) {
       console.error('Error saving inventory item:', error);
-      alert('Failed to save inventory item: ' + (error.message || error));
+      const errorMessage = 'Failed to save inventory item: ' + (error.message || error);
+      
+      if (onNotification) {
+        onNotification({
+          type: 'error',
+          message: errorMessage,
+          timestamp: new Date().toISOString()
+        });
+      } else {
+        alert(errorMessage);
+      }
     } finally {
       setLoading(false);
     }
@@ -507,55 +697,77 @@ const BridgeInventoryManagement = ({ onNotification }) => {
   const handleOpenDialog = (item = null) => {
     if (item) {
       setSelectedItem(item);
-      setFormData({
-        ...item,
+      setFixedData({
+        no_pengajuan: item.no_pengajuan || '',
+        awb: item.awb || '',
+        bl: item.bl || '',
+        no_peijinan_bea_cukai: item.no_peijinan_bea_cukai || '',
+        kode_barang: item.kode_barang || (item.item ? item.item.split(' - ')[0] : ''),
+        nama_barang: item.nama_barang || (item.item ? item.item.split(' - ')[1] || item.item : ''),
+        pemilik: item.consignee || '',
+        shipper: item.shipper || '',
+        hs_code: item.hs_code || '',
+        country_of_origin: item.country_of_origin || '',
+        fob_value: item.fob_value || 0,
+        cif_value: item.cif_value || 0,
+        origin: item.origin || '',
+        destinasi: item.destinasi || '',
+        custom_location: item.custom_location || ''
+      });
+      setMutationData({
+        jumlah_masuk: item.jumlah_masuk || item.quantity || 0,
+        jumlah_keluar: item.jumlah_keluar || 0,
+        jumlah_sisa: item.jumlah_sisa || item.quantity || 0,
+        status_barang: item.status_barang || 'masuk warehouse',
+        tanggal_status: item.tanggal_status || '',
+        jam_status: item.jam_status || '',
+        pic_status: item.pic_status || '',
+        nomor_dokumen_pendukung: item.nomor_dokumen_pendukung || '',
+        jenis_dokumen_pendukung: item.jenis_dokumen_pendukung || '',
         area: item.area || '',
-        lot: item.lot || '',
+        row: item.row || item.lot || '',
         rack: item.rack || '',
-        relatedDocuments: item.relatedDocuments || []
+        dimensi: item.dimensi || '',
+        berat: item.berat || 0,
+        condition: item.condition || 'baik',
+        notes: item.description || ''
       });
     } else {
       setSelectedItem(null);
-      setFormData({
+      setFixedData({
+        no_pengajuan: generateUniqueNoPengajuan(),
         awb: '',
         bl: '',
-        warehouseEntryDate: '',
-        bcInputType: '',
-        item: '',
-        quantity: 0,
-        location: '',
-        area: '',
-        lot: '',
-        rack: '',
-        consignee: '',
-        shippingStatus: 'Event',
-        description: '',
-        customsStatus: 'Import',
-        relatedDocuments: [],
-        aju_number: '',
-        aju_date: '',
-        golongan: 'barang masuk',
-        masuk_warehouse_date: '',
-        event_date: '',
-        re_export_date: '',
-        tppb_number: '',
-        tppb_date_start: '',
-        tppb_date_end: '',
-        manifest_number: '',
-        manifest_line_no: '',
+        no_peijinan_bea_cukai: '',
+        kode_barang: '',
+        nama_barang: '',
+        pemilik: '',
+        shipper: '',
         hs_code: '',
-        approval_by: '',
-        approval_date: '',
-        approval_status: 'pending',
         country_of_origin: '',
-        export_destination: '',
-        tppb_custodian: '',
-        tppb_contact: '',
         fob_value: 0,
         cif_value: 0,
+        origin: '',
+        destinasi: '',
+        custom_location: ''
+      });
+      setMutationData({
+        jumlah_masuk: 0,
+        jumlah_keluar: 0,
+        jumlah_sisa: 0,
+        status_barang: 'masuk warehouse',
+        tanggal_status: new Date().toISOString().slice(0, 10),
+        jam_status: new Date().toTimeString().slice(0, 5),
+        pic_status: '',
+        nomor_dokumen_pendukung: '',
+        jenis_dokumen_pendukung: '',
+        area: '',
+        row: '',
+        rack: '',
+        dimensi: '',
+        berat: 0,
         condition: 'baik',
-        qty_condition_breakdown: '',
-        inspections: []
+        notes: ''
       });
     }
     setDialogOpen(true);
@@ -570,8 +782,6 @@ const BridgeInventoryManagement = ({ onNotification }) => {
     if (window.confirm(`Are you sure you want to delete "${item.item}"?`)) {
       try {
         setLoading(true);
-        // TODO: Implement API delete endpoint when needed
-        // For now, just remove from local state
         const updatedInventory = inventory.filter(i => i.id !== item.id);
         setInventory(updatedInventory);
       } catch (error) {
@@ -597,30 +807,33 @@ const BridgeInventoryManagement = ({ onNotification }) => {
 
   return (
     <Box>
-      <BridgeHeader
-        title="Inventory Management"
-        subtitle="Warehouse Inventory Tracking System"
-        actions={(
-          <Box display="flex" gap={1}>
-            <Button
-              variant="contained"
-              startIcon={<AddIcon />}
-              onClick={() => handleOpenDialog()}
-              sx={{ py: 1.5, px: 3 }}
-            >
-              Add Inventory Item
-            </Button>
-            <Button
-              variant="outlined"
-              startIcon={<InventoryIcon />}
-              onClick={() => openIssueDialog()}
-              sx={{ py: 1.5, px: 3 }}
-            >
-              Goods Issue
-            </Button>
-          </Box>
-        )}
-      />
+      <Box sx={BRIDGE_STYLES.HEADER_CONTAINER}>
+        <Typography sx={BRIDGE_TYPOGRAPHY.HEADER}>
+          Inventory Management
+        </Typography>
+        <Typography sx={BRIDGE_TYPOGRAPHY.SUBTITLE}>
+          Warehouse Inventory Tracking System
+        </Typography>
+        <Box display="flex" gap={1} sx={{ mt: 2 }}>
+          <Button
+            variant="contained"
+            startIcon={<AddIcon />}
+            onClick={() => handleOpenDialog()}
+            size="small"
+            sx={BRIDGE_STYLES.BUTTON_PRIMARY}
+          >
+            Add Inventory Item
+          </Button>
+          <Button
+            variant="outlined"
+            startIcon={<ShippingIcon />}
+            onClick={() => setIssueDialogOpen(true)}
+            size="small"
+          >
+            Goods Issue
+          </Button>
+        </Box>
+      </Box>
 
       <Tabs value={activeTab} onChange={handleTabChange} sx={{ mb: 2 }}>
         <Tab label="Inventory" />
@@ -629,728 +842,825 @@ const BridgeInventoryManagement = ({ onNotification }) => {
 
       {activeTab === 0 && (
         <>
+          {/* Statistics Cards */}
+          <Grid container spacing={1.5} sx={{ mb: 3 }}>
+            <Grid item xs={12} sm={6} md={2.4} lg={2.4} xl={2.4}>
+              <BridgeStatCard title="Total Items" value={stats.totalItems} gradient="linear-gradient(135deg, #1976d2 0%, #42a5f5 100%)" />
+            </Grid>
+            <Grid item xs={12} sm={6} md={2.4} lg={2.4} xl={2.4}>
+              <BridgeStatCard title="Masuk Warehouse" value={inventory.filter(item => (item.status_barang || 'masuk warehouse') === 'masuk warehouse').length} gradient="linear-gradient(135deg, #f093fb 0%, #f5576c 100%)" />
+            </Grid>
+            <Grid item xs={12} sm={6} md={2.4} lg={2.4} xl={2.4}>
+              <BridgeStatCard title="Ready to Ship" value={inventory.filter(item => item.status_barang === 're export').length} gradient="linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)" />
+            </Grid>
+            <Grid item xs={12} sm={6} md={2.4} lg={2.4} xl={2.4}>
+              <BridgeStatCard title="Event" value={inventory.filter(item => item.status_barang === 'event').length} gradient="linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)" />
+            </Grid>
+            <Grid item xs={12} sm={6} md={2.4} lg={2.4} xl={2.4}>
+              <BridgeStatCard title="Domestic Sales" value={inventory.filter(item => item.status_barang === 'penjualan dalam negeri').length} gradient="linear-gradient(135deg, #fa709a 0%, #fee140 100%)" />
+            </Grid>
+          </Grid>
 
-      <Grid container spacing={1.5} sx={{ mb: 3 }}>
-        <Grid item xs={12} sm={6} md={2.4} lg={2.4} xl={2.4}>
-          <BridgeStatCard title="Total Items" value={stats.totalItems} gradient="linear-gradient(135deg, #667eea 0%, #764ba2 100%)" />
-        </Grid>
-        <Grid item xs={12} sm={6} md={2.4} lg={2.4} xl={2.4}>
-          <BridgeStatCard title="Event Status" value={stats.shippingStatusCounts['Event']} gradient="linear-gradient(135deg, #f093fb 0%, #f5576c 100%)" />
-        </Grid>
-        <Grid item xs={12} sm={6} md={2.4} lg={2.4} xl={2.4}>
-          <BridgeStatCard title="Ready to Ship" value={stats.shippingStatusCounts['Ready to Ship']} gradient="linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)" />
-        </Grid>
-        <Grid item xs={12} sm={6} md={2.4} lg={2.4} xl={2.4}>
-          <BridgeStatCard title="Import" value={stats.customsStatusCounts['Import']} gradient="linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)" />
-        </Grid>
-        <Grid item xs={12} sm={6} md={2.4} lg={2.4} xl={2.4}>
-          <BridgeStatCard title="Export" value={stats.customsStatusCounts['Export']} gradient="linear-gradient(135deg, #fa709a 0%, #fee140 100%)" />
-        </Grid>
-      </Grid>
-
-      <Grid container spacing={2} sx={{ mb: 2 }}>
-        <Grid item xs={12} md={6}>
-          <TextField
-            fullWidth
-            label="Search inventory..."
-            variant="outlined"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            InputProps={{
-              startAdornment: <SearchIcon sx={{ mr: 1, color: 'text.secondary' }} />,
-            }}
-          />
-        </Grid>
-        <Grid item xs={12} md={2}>
-          <FormControl fullWidth>
-            <InputLabel>Shipping Status</InputLabel>
-            <Select
-              value={selectedShippingStatus}
-              onChange={(e) => setSelectedShippingStatus(e.target.value)}
-              label="Shipping Status"
-            >
-              <MenuItem value="all">All Status</MenuItem>
-              {SHIPPING_STATUSES.map(status => (
-                <MenuItem key={status} value={status}>{status}</MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-        </Grid>
-        <Grid item xs={12} md={2}>
-          <FormControl fullWidth>
-            <InputLabel>Customs Status</InputLabel>
-            <Select
-              value={selectedCustomsStatus}
-              onChange={(e) => setSelectedCustomsStatus(e.target.value)}
-              label="Customs Status"
-            >
-              <MenuItem value="all">All Customs</MenuItem>
-              {CUSTOMS_STATUSES.map(status => (
-                <MenuItem key={status} value={status}>{status}</MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-        </Grid>
-        <Grid item xs={12} md={2}>
-          <FormControl fullWidth>
-            <InputLabel>Location Area</InputLabel>
-            <Select
-              value={selectedLocation}
-              onChange={(e) => setSelectedLocation(e.target.value)}
-              label="Location Area"
-            >
-              <MenuItem value="all">All Areas</MenuItem>
-              <MenuItem value="A">Area A</MenuItem>
-              <MenuItem value="B">Area B</MenuItem>
-              <MenuItem value="C">Area C</MenuItem>
-              <MenuItem value="D">Area D</MenuItem>
-            </Select>
-          </FormControl>
-        </Grid>
-      </Grid>
-
-      <TableContainer component={Paper} sx={{ borderRadius: 2, boxShadow: '0 4px 20px rgba(0,0,0,0.08)' }}>
-        <Table sx={{ minWidth: 'max-content' }}>
-          <TableHead>
-            <TableRow sx={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white' }}>
-              <TableCell sx={{ color: 'white', fontWeight: 'bold', py: 2 }}>
-                <Typography variant="subtitle2" sx={{ color: 'inherit', fontWeight: 'bold' }}>AWB</Typography>
-              </TableCell>
-              <TableCell sx={{ color: 'white', fontWeight: 'bold', py: 2 }}>
-                <Typography variant="subtitle2" sx={{ color: 'inherit', fontWeight: 'bold' }}>BL</Typography>
-              </TableCell>
-              <TableCell sx={{ color: 'white', fontWeight: 'bold', py: 2 }}>
-                <Typography variant="subtitle2" sx={{ color: 'inherit', fontWeight: 'bold' }}>Status Pengiriman</Typography>
-              </TableCell>
-              <TableCell sx={{ color: 'white', fontWeight: 'bold', py: 2 }}>
-                <Typography variant="subtitle2" sx={{ color: 'inherit', fontWeight: 'bold' }}>Dokumentasi Terkait</Typography>
-              </TableCell>
-              <TableCell sx={{ color: 'white', fontWeight: 'bold', py: 2 }}>
-                <Typography variant="subtitle2" sx={{ color: 'inherit', fontWeight: 'bold' }}>Pemilik Barang</Typography>
-              </TableCell>
-              <TableCell sx={{ color: 'white', fontWeight: 'bold', py: 2 }}>
-                <Typography variant="subtitle2" sx={{ color: 'inherit', fontWeight: 'bold' }}>Keterangan Detail</Typography>
-              </TableCell>
-              <TableCell sx={{ color: 'white', fontWeight: 'bold', py: 2 }}>
-                <Typography variant="subtitle2" sx={{ color: 'inherit', fontWeight: 'bold' }}>Lokasi Penyimpanan</Typography>
-              </TableCell>
-              <TableCell sx={{ color: 'white', fontWeight: 'bold', py: 2 }}>
-                <Typography variant="subtitle2" sx={{ color: 'inherit', fontWeight: 'bold' }}>Jumlah Unit</Typography>
-              </TableCell>
-              <TableCell sx={{ color: 'white', fontWeight: 'bold', py: 2 }}>
-                <Typography variant="subtitle2" sx={{ color: 'inherit', fontWeight: 'bold' }}>Status Cukai</Typography>
-              </TableCell>
-              <TableCell sx={{ color: 'white', fontWeight: 'bold', py: 2 }}>
-                <Typography variant="subtitle2" sx={{ color: 'inherit', fontWeight: 'bold' }}>AJU / Golongan</Typography>
-              </TableCell>
-              <TableCell sx={{ color: 'white', fontWeight: 'bold', py: 2 }}>
-                <Typography variant="subtitle2" sx={{ color: 'inherit', fontWeight: 'bold' }}>Tgl Masuk / Event</Typography>
-              </TableCell>
-              <TableCell sx={{ color: 'white', fontWeight: 'bold', py: 2 }}>
-                <Typography variant="subtitle2" sx={{ color: 'inherit', fontWeight: 'bold' }}>TPPB / HS Code</Typography>
-              </TableCell>
-              <TableCell sx={{ color: 'white', fontWeight: 'bold', py: 2 }}>
-                <Typography variant="subtitle2" sx={{ color: 'inherit', fontWeight: 'bold' }}>Asal / Tujuan</Typography>
-              </TableCell>
-              <TableCell sx={{ color: 'white', fontWeight: 'bold', py: 2 }}>
-                <Typography variant="subtitle2" sx={{ color: 'inherit', fontWeight: 'bold' }}>Approval / FOB-CIF</Typography>
-              </TableCell>
-              <TableCell align="right" sx={{ color: 'white', fontWeight: 'bold', py: 2 }}>
-                <Typography variant="subtitle2" sx={{ color: 'inherit', fontWeight: 'bold' }}>Actions</Typography>
-              </TableCell>
-            </TableRow>
-          </TableHead>
-          {inventory.length === 0 ? (
-            <TableBody>
-              <TableRow>
-                <TableCell colSpan={10} align="center" sx={{ py: 4 }}>
-                  <Typography variant="body2" color="textSecondary">
-                    No inventory items found. Click "Add Inventory" to create one.
-                  </Typography>
-                </TableCell>
-              </TableRow>
-            </TableBody>
-          ) : filteredInventory.length === 0 ? (
-            <TableBody>
-              <TableRow>
-                <TableCell colSpan={10} align="center" sx={{ py: 4 }}>
-                  <Typography variant="body2" color="textSecondary">
-                    No inventory items match your filters.
-                  </Typography>
-                </TableCell>
-              </TableRow>
-            </TableBody>
-          ) : (
-            <TableBody>
-              {filteredInventory.map((item) => {
-                const isProblem = (item.condition === 'rusak') || (item.approval_status === 'rejected') || (item.status === 'TPPB_DAMAGED') || (item.status === 'TPPB_REJECTED');
-                return (
-                  <TableRow
-                    key={item.id}
-                    hover
-                    sx={{
-                      '&:hover': { backgroundColor: 'rgba(103, 126, 234, 0.04)' },
-                      transition: 'all 0.2s ease',
-                      backgroundColor: isProblem ? '#fff6f6' : 'inherit',
-                      borderLeft: isProblem ? '4px solid #f87171' : 'none'
-                    }}
-                  >
-                    <TableCell sx={{ py: 2, fontFamily: 'monospace' }}>
-                      {item.awb}
-                    </TableCell>
-                    <TableCell sx={{ py: 2, fontFamily: 'monospace' }}>
-                      {item.bl}
-                    </TableCell>
-                    <TableCell sx={{ py: 2 }}>
-                      <Chip
-                        label={item.shippingStatus}
-                        color={getStatusColor(item.shippingStatus)}
-                        size="small"
-                      />
-                    </TableCell>
-                    <TableCell sx={{ py: 2, maxWidth: 200 }}>
-                      <Typography variant="body2" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {item.relatedDocuments?.join(', ') || 'N/A'}
-                      </Typography>
-                    </TableCell>
-                    <TableCell sx={{ py: 2, maxWidth: 180 }}>
-                      <Typography variant="body2" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {item.consignee}
-                      </Typography>
-                    </TableCell>
-                    <TableCell sx={{ py: 2, maxWidth: 250 }}>
-                      <Typography variant="body2" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {item.description}
-                      </Typography>
-                    </TableCell>
-                    <TableCell sx={{ py: 2 }}>
-                      <Typography variant="body2">
-                        {item.location}
-                      </Typography>
-                      {item.area && item.lot && item.rack && (
-                        <Typography variant="caption" color="textSecondary">
-                          Area {item.area}/Lot {item.lot}/Rack {item.rack}
-                        </Typography>
-                      )}
-                    </TableCell>
-                    <TableCell sx={{ py: 2, textAlign: 'center' }}>
-                      <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
-                        {(item.quantity || 0).toLocaleString()}
-                      </Typography>
-                    </TableCell>
-                    <TableCell sx={{ py: 2 }}>
-                      <Chip
-                        label={item.customsStatus}
-                        color={item.customsStatus === 'Import' ? 'success' : 'warning'}
-                        size="small"
-                      />
-                    </TableCell>
-                    <TableCell sx={{ py: 2 }}>
-                      <Typography variant="body2">{item.aju_number || '-'}</Typography>
-                      <Typography variant="caption" color="textSecondary">{item.golongan || '-'}</Typography>
-                    </TableCell>
-                    <TableCell sx={{ py: 2 }}>
-                      <Typography variant="caption">{item.masuk_warehouse_date ? new Date(item.masuk_warehouse_date).toLocaleDateString('id-ID') : '-'}</Typography>
-                      <Typography variant="caption" color="textSecondary">{item.event_date ? new Date(item.event_date).toLocaleDateString('id-ID') : '-'}</Typography>
-                    </TableCell>
-                    {/* TPPB / HS Code Column */}
-                    <TableCell sx={{ py: 2 }}>
-                      <Typography variant="body2">{item.tppb_number || '-'}</Typography>
-                      <Typography variant="caption" color="textSecondary">{item.hs_code || '-'}</Typography>
-                    </TableCell>
-                    {/* Country / Destination Column */}
-                    <TableCell sx={{ py: 2 }}>
-                      <Typography variant="caption">{item.country_of_origin || '-'}</Typography>
-                      <Typography variant="caption" color="textSecondary">
-                        {item.export_destination ? `→ ${item.export_destination}` : ''}
-                      </Typography>
-                    </TableCell>
-                    {/* Approval / Value Column */}
-                    <TableCell sx={{ py: 2 }}>
-                      <Chip
-                        label={item.approval_status || 'pending'}
-                        color={item.approval_status === 'approved' ? 'success' : item.approval_status === 'rejected' ? 'error' : 'warning'}
-                        size="small"
-                        sx={{ mb: 0.5 }}
-                      />
-                      <Typography variant="caption" display="block">
-                        FOB: {(item.fob_value || 0).toLocaleString('id-ID')}
-                      </Typography>
-                      <Typography variant="caption" color="textSecondary">
-                        CIF: {(item.cif_value || 0).toLocaleString('id-ID')}
-                      </Typography>
-                    </TableCell>
-                    <TableCell align="right" sx={{ py: 2 }}>
-                      <IconButton
-                        size="small"
-                        onClick={() => handleOpenDialog(item)}
-                        sx={{
-                          color: 'secondary.main',
-                          '&:hover': { backgroundColor: 'rgba(118, 75, 162, 0.1)' }
-                        }}
-                      >
-                        <EditIcon fontSize="small" />
-                      </IconButton>
-                      <IconButton
-                        size="small"
-                        color="error"
-                        onClick={() => handleDeleteItem(item)}
-                        sx={{
-                          '&:hover': { backgroundColor: 'rgba(211, 47, 47, 0.1)' }
-                        }}
-                      >
-                        <DeleteIcon fontSize="small" />
-                      </IconButton>
-                    </TableCell>
-                  </TableRow>
-                )
-              })}
-            </TableBody>
-          )}
-        </Table>
-      </TableContainer>
-
-      <Dialog
-        open={dialogOpen}
-        onClose={handleCloseDialog}
-        maxWidth="md"
-        fullWidth
-      >
-        <DialogTitle>
-          {selectedItem ? `Edit Inventory Item - ${selectedItem.item}` : 'Add New Inventory Item'}
-        </DialogTitle>
-        <DialogContent>
-          <Grid container spacing={2} sx={{ mt: 1 }}>
+          {/* Search and Filters */}
+          <Grid container spacing={2} sx={{ mb: 2 }}>
             <Grid item xs={12} md={6}>
               <TextField
                 fullWidth
-                label="AWB"
-                value={formData.awb}
-                onChange={handleInputChange('awb')}
-                placeholder="e.g., AWB-2024-001-AB"
+                label="Search inventory..."
+                variant="outlined"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                InputProps={{
+                  startAdornment: <SearchIcon sx={{ mr: 1, color: 'text.secondary' }} />,
+                }}
               />
             </Grid>
-            <Grid item xs={12} md={6}>
-              <TextField
-                fullWidth
-                label="BL"
-                value={formData.bl}
-                onChange={handleInputChange('bl')}
-                placeholder="e.g., BL-2024-001"
-              />
-            </Grid>
-            <Grid item xs={12} md={6}>
-              <TextField
-                fullWidth
-                label="Warehouse Entry Date"
-                type="date"
-                value={formData.warehouseEntryDate}
-                onChange={handleInputChange('warehouseEntryDate')}
-                InputLabelProps={{ shrink: true }}
-              />
-            </Grid>
-            <Grid item xs={12} md={6}>
+            <Grid item xs={12} md={2}>
               <FormControl fullWidth>
-                <InputLabel>BC Input Type</InputLabel>
+                <InputLabel>Shipping Status</InputLabel>
                 <Select
-                  value={formData.bcInputType}
-                  onChange={handleInputChange('bcInputType')}
-                  label="BC Input Type"
+                  value={selectedShippingStatus}
+                  onChange={(e) => setSelectedShippingStatus(e.target.value)}
+                  label="Shipping Status"
                 >
-                  {BC_TYPES.map(type => (
-                    <MenuItem key={type} value={type}>{type}</MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-            </Grid>
-            <Grid item xs={12}>
-              <TextField
-                fullWidth
-                label="Item"
-                value={formData.item}
-                onChange={handleInputChange('item')}
-                required
-                placeholder="Item name"
-                inputProps={{ list: 'items-list' }}
-              />
-              <datalist id="items-list">
-                {itemsList.map(it => (
-                  <option key={it.item_code} value={`${it.item_code} - ${it.item_name}`} />
-                ))}
-              </datalist>
-            </Grid>
-            <Grid item xs={12} md={4}>
-              <TextField
-                fullWidth
-                label="Quantity"
-                type="number"
-                value={formData.quantity}
-                onChange={handleInputChange('quantity')}
-                required
-              />
-            </Grid>
-            <Grid item xs={12} md={4}>
-              <TextField
-                fullWidth
-                label="Area"
-                value={formData.area}
-                onChange={(e) => updateLocation(e.target.value, formData.lot, formData.rack)}
-                placeholder="e.g., A, B, C, D"
-              />
-            </Grid>
-            <Grid item xs={12} md={4}>
-              <TextField
-                fullWidth
-                label="Lot"
-                value={formData.lot}
-                onChange={(e) => updateLocation(formData.area, e.target.value, formData.rack)}
-                placeholder="e.g., 01, 02, 03"
-              />
-            </Grid>
-            <Grid item xs={12} md={4}>
-              <TextField
-                fullWidth
-                label="Rack"
-                value={formData.rack}
-                onChange={(e) => updateLocation(formData.area, formData.lot, e.target.value)}
-                placeholder="e.g., 05, 12, 15"
-              />
-            </Grid>
-            <Grid item xs={12}>
-              <TextField
-                fullWidth
-                label="Consignee"
-                value={formData.consignee}
-                onChange={handleInputChange('consignee')}
-                required
-                placeholder="Company/Person receiving the items"
-              />
-            </Grid>
-            <Grid item xs={12} md={6}>
-              <FormControl fullWidth>
-                <InputLabel>Status Pengiriman</InputLabel>
-                <Select
-                  value={formData.shippingStatus}
-                  onChange={handleInputChange('shippingStatus')}
-                  label="Status Pengiriman"
-                >
+                  <MenuItem value="all">All Status</MenuItem>
                   {SHIPPING_STATUSES.map(status => (
                     <MenuItem key={status} value={status}>{status}</MenuItem>
                   ))}
                 </Select>
               </FormControl>
             </Grid>
-            <Grid item xs={12} md={6}>
+            <Grid item xs={12} md={2}>
               <FormControl fullWidth>
-                <InputLabel>Status Cukai</InputLabel>
+                <InputLabel>Location Area</InputLabel>
                 <Select
-                  value={formData.customsStatus}
-                  onChange={handleInputChange('customsStatus')}
-                  label="Status Cukai"
+                  value={selectedLocation}
+                  onChange={(e) => setSelectedLocation(e.target.value)}
+                  label="Location Area"
                 >
-                  {CUSTOMS_STATUSES.map(status => (
-                    <MenuItem key={status} value={status}>{status}</MenuItem>
-                  ))}
+                  <MenuItem value="all">All Areas</MenuItem>
+                  <MenuItem value="A">Area A</MenuItem>
+                  <MenuItem value="B">Area B</MenuItem>
+                  <MenuItem value="C">Area C</MenuItem>
+                  <MenuItem value="D">Area D</MenuItem>
                 </Select>
               </FormControl>
-            </Grid>
-            <Grid item xs={12}>
-              <TextField
-                fullWidth
-                label="Dokumentasi Terkait"
-                value={formData.relatedDocuments?.join(', ') || ''}
-                onChange={(e) => setFormData(prev => ({
-                  ...prev,
-                  relatedDocuments: e.target.value.split(',').map(s => s.trim()).filter(s => s)
-                }))}
-                placeholder="Pisahkan dengan koma, contoh: BC2024/0001/001, Invoice-001"
-              />
-            </Grid>
-            <Grid item xs={12}>
-              <TextField
-                fullWidth
-                label="Keterangan Detail"
-                multiline
-                rows={3}
-                value={formData.description}
-                onChange={handleInputChange('description')}
-                placeholder="Keterangan detail barang"
-              />
-            </Grid>
-
-            {/* New AJU Fields */}
-            <Grid item xs={12} md={6}>
-              <TextField
-                fullWidth
-                label="Nomor AJU"
-                value={formData.aju_number}
-                onChange={handleInputChange('aju_number')}
-                placeholder="e.g., 123456/AJU/2025"
-              />
-            </Grid>
-            <Grid item xs={12} md={6}>
-              <TextField
-                fullWidth
-                label="Tanggal AJU"
-                type="date"
-                value={formData.aju_date}
-                onChange={handleInputChange('aju_date')}
-                InputLabelProps={{ shrink: true }}
-              />
-            </Grid>
-
-            {/* Golongan Dropdown */}
-            <Grid item xs={12} md={6}>
-              <FormControl fullWidth>
-                <InputLabel>Golongan</InputLabel>
-                <Select
-                  value={formData.golongan}
-                  onChange={handleInputChange('golongan')}
-                  label="Golongan"
-                >
-                  <MenuItem value="barang masuk">Barang Masuk</MenuItem>
-                  <MenuItem value="barang keluar">Barang Keluar</MenuItem>
-                  <MenuItem value="bahan baku">Bahan Baku</MenuItem>
-                  <MenuItem value="barang jadi">Barang Jadi</MenuItem>
-                  <MenuItem value="mesin">Mesin</MenuItem>
-                </Select>
-              </FormControl>
-            </Grid>
-
-            {/* Status-specific Date Fields */}
-            <Grid item xs={12} md={6}>
-              <TextField
-                fullWidth
-                label="Tanggal Masuk Warehouse"
-                type="date"
-                value={formData.masuk_warehouse_date}
-                onChange={handleInputChange('masuk_warehouse_date')}
-                InputLabelProps={{ shrink: true }}
-              />
-            </Grid>
-            <Grid item xs={12} md={6}>
-              <TextField
-                fullWidth
-                label="Tanggal Event"
-                type="date"
-                value={formData.event_date}
-                onChange={handleInputChange('event_date')}
-                InputLabelProps={{ shrink: true }}
-              />
-            </Grid>
-            <Grid item xs={12} md={6}>
-              <TextField
-                fullWidth
-                label="Tanggal Re-Export"
-                type="date"
-                value={formData.re_export_date}
-                onChange={handleInputChange('re_export_date')}
-                InputLabelProps={{ shrink: true }}
-              />
-            </Grid>
-
-            {/* DIVIDER - PHASE 1: TPPB CORE FIELDS */}
-            <Grid item xs={12}>
-              <Typography variant="h6" sx={{ mt: 2, mb: 1, fontWeight: 'bold', color: '#667eea' }}>
-                📌 TPPB Information (Phase 1)
-              </Typography>
-            </Grid>
-
-            <Grid item xs={12} md={6}>
-              <TextField
-                fullWidth
-                label="TPPB Number"
-                value={formData.tppb_number}
-                onChange={handleInputChange('tppb_number')}
-                placeholder="e.g., TPPB-2025-00001"
-              />
-            </Grid>
-            <Grid item xs={12} md={6}>
-              <TextField
-                fullWidth
-                label="HS Code"
-                value={formData.hs_code}
-                onChange={handleInputChange('hs_code')}
-                placeholder="e.g., 3916.90.20"
-              />
-            </Grid>
-            <Grid item xs={12} md={6}>
-              <TextField
-                fullWidth
-                label="TPPB Date Start"
-                type="date"
-                value={formData.tppb_date_start}
-                onChange={handleInputChange('tppb_date_start')}
-                InputLabelProps={{ shrink: true }}
-              />
-            </Grid>
-            <Grid item xs={12} md={6}>
-              <TextField
-                fullWidth
-                label="TPPB Date End"
-                type="date"
-                value={formData.tppb_date_end}
-                onChange={handleInputChange('tppb_date_end')}
-                InputLabelProps={{ shrink: true }}
-              />
-            </Grid>
-            <Grid item xs={12} md={6}>
-              <TextField
-                fullWidth
-                label="Manifesto Number"
-                value={formData.manifest_number}
-                onChange={handleInputChange('manifest_number')}
-                placeholder="e.g., MF-001"
-              />
-            </Grid>
-            <Grid item xs={12} md={6}>
-              <TextField
-                fullWidth
-                label="Manifesto Line No"
-                value={formData.manifest_line_no}
-                onChange={handleInputChange('manifest_line_no')}
-                placeholder="e.g., 1, 2, 3"
-              />
-            </Grid>
-
-            {/* DIVIDER - APPROVAL STATUS */}
-            <Grid item xs={12}>
-              <Typography variant="h6" sx={{ mt: 2, mb: 1, fontWeight: 'bold', color: '#667eea' }}>
-                ✅ Approval Status
-              </Typography>
-            </Grid>
-
-            <Grid item xs={12} md={4}>
-              <TextField
-                fullWidth
-                label="Approval By"
-                value={formData.approval_by}
-                onChange={handleInputChange('approval_by')}
-                placeholder="e.g., Budi Santoso"
-              />
-            </Grid>
-            <Grid item xs={12} md={4}>
-              <TextField
-                fullWidth
-                label="Approval Date"
-                type="date"
-                value={formData.approval_date}
-                onChange={handleInputChange('approval_date')}
-                InputLabelProps={{ shrink: true }}
-              />
-            </Grid>
-            <Grid item xs={12} md={4}>
-              <FormControl fullWidth>
-                <InputLabel>Approval Status</InputLabel>
-                <Select
-                  value={formData.approval_status}
-                  onChange={handleInputChange('approval_status')}
-                  label="Approval Status"
-                >
-                  {APPROVAL_STATUSES.map(status => (
-                    <MenuItem key={status} value={status}>{status}</MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-            </Grid>
-
-            {/* DIVIDER - PHASE 2: COUNTRY & CUSTODIAN */}
-            <Grid item xs={12}>
-              <Typography variant="h6" sx={{ mt: 2, mb: 1, fontWeight: 'bold', color: '#764ba2' }}>
-                🌍 Country & Custodian (Phase 2)
-              </Typography>
-            </Grid>
-
-            <Grid item xs={12} md={6}>
-              <TextField
-                fullWidth
-                label="Country of Origin"
-                value={formData.country_of_origin}
-                onChange={handleInputChange('country_of_origin')}
-                placeholder="e.g., China, Singapore"
-              />
-            </Grid>
-            <Grid item xs={12} md={6}>
-              <TextField
-                fullWidth
-                label="Export Destination"
-                value={formData.export_destination}
-                onChange={handleInputChange('export_destination')}
-                placeholder="e.g., Indonesia, Singapore"
-              />
-            </Grid>
-            <Grid item xs={12} md={6}>
-              <TextField
-                fullWidth
-                label="TPPB Custodian (PIC)"
-                value={formData.tppb_custodian}
-                onChange={handleInputChange('tppb_custodian')}
-                placeholder="e.g., Ahmad Rahman"
-              />
-            </Grid>
-            <Grid item xs={12} md={6}>
-              <TextField
-                fullWidth
-                label="Custodian Contact"
-                value={formData.tppb_contact}
-                onChange={handleInputChange('tppb_contact')}
-                placeholder="e.g., +62-21-123456"
-              />
-            </Grid>
-
-            {/* DIVIDER - PHASE 3: VALUE & CONDITION */}
-            <Grid item xs={12}>
-              <Typography variant="h6" sx={{ mt: 2, mb: 1, fontWeight: 'bold', color: '#764ba2' }}>
-                💰 Value & Condition (Phase 3)
-              </Typography>
-            </Grid>
-
-            <Grid item xs={12} md={4}>
-              <TextField
-                fullWidth
-                label="FOB Value"
-                type="number"
-                value={formData.fob_value}
-                onChange={handleInputChange('fob_value')}
-                placeholder="0"
-              />
-            </Grid>
-            <Grid item xs={12} md={4}>
-              <TextField
-                fullWidth
-                label="CIF Value"
-                type="number"
-                value={formData.cif_value}
-                onChange={handleInputChange('cif_value')}
-                placeholder="0"
-              />
-            </Grid>
-            <Grid item xs={12} md={4}>
-              <FormControl fullWidth>
-                <InputLabel>Condition</InputLabel>
-                <Select
-                  value={formData.condition}
-                  onChange={handleInputChange('condition')}
-                  label="Condition"
-                >
-                  {CONDITIONS.map(cond => (
-                    <MenuItem key={cond} value={cond}>{cond}</MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-            </Grid>
-            <Grid item xs={12}>
-              <TextField
-                fullWidth
-                label="Qty Condition Breakdown"
-                multiline
-                rows={2}
-                value={formData.qty_condition_breakdown}
-                onChange={handleInputChange('qty_condition_breakdown')}
-                placeholder="e.g., 90 baik, 8 rusak, 2 cacat"
-              />
             </Grid>
           </Grid>
+
+          {/* Inventory Table */}
+          <TableContainer component={Paper} sx={{ borderRadius: 2, boxShadow: '0 4px 20px rgba(0,0,0,0.08)' }}>
+            <Table sx={{ minWidth: 'max-content' }}>
+              <TableHead>
+                <TableRow sx={{ background: 'linear-gradient(135deg, #1976d2 0%, #42a5f5 100%)', color: 'white' }}>
+                  <TableCell sx={{ color: 'white', fontWeight: 'bold', py: 2 }}>No. Pengajuan</TableCell>
+                  <TableCell sx={{ color: 'white', fontWeight: 'bold', py: 2 }}>AWB</TableCell>
+                  <TableCell sx={{ color: 'white', fontWeight: 'bold', py: 2 }}>BL</TableCell>
+                  <TableCell sx={{ color: 'white', fontWeight: 'bold', py: 2 }}>Shipper</TableCell>
+                  <TableCell sx={{ color: 'white', fontWeight: 'bold', py: 2 }}>Kode Barang</TableCell>
+                  <TableCell sx={{ color: 'white', fontWeight: 'bold', py: 2 }}>Nama Barang</TableCell>
+                  <TableCell sx={{ color: 'white', fontWeight: 'bold', py: 2 }}>Jumlah (Sisa)</TableCell>
+                  <TableCell sx={{ color: 'white', fontWeight: 'bold', py: 2 }}>Status</TableCell>
+                  <TableCell sx={{ color: 'white', fontWeight: 'bold', py: 2 }}>PIC</TableCell>
+                  <TableCell sx={{ color: 'white', fontWeight: 'bold', py: 2 }}>Lokasi</TableCell>
+                  <TableCell sx={{ color: 'white', fontWeight: 'bold', py: 2 }}>Tanggal</TableCell>
+                  <TableCell align="right" sx={{ color: 'white', fontWeight: 'bold', py: 2 }}>Actions</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {filteredInventory.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={12} align="center" sx={{ py: 4 }}>
+                      <Typography variant="body2" color="textSecondary">
+                        No inventory items found. Click "Add Inventory" to create one.
+                      </Typography>
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  filteredInventory.map((item) => (
+                    <TableRow
+                      key={item.id}
+                      hover
+                      sx={{
+                        '&:hover': { backgroundColor: 'rgba(103, 126, 234, 0.04)' },
+                        transition: 'all 0.2s ease'
+                      }}
+                    >
+                      <TableCell sx={{ py: 2, fontFamily: 'monospace', fontWeight: 'bold' }}>
+                        {item.no_pengajuan || '-'}
+                      </TableCell>
+                      <TableCell sx={{ py: 2, fontFamily: 'monospace' }}>
+                        {item.awb || '-'}
+                      </TableCell>
+                      <TableCell sx={{ py: 2, fontFamily: 'monospace' }}>
+                        {item.bl || '-'}
+                      </TableCell>
+                      <TableCell sx={{ py: 2 }}>
+                        <Typography variant="body2" sx={{ lineHeight: 1.3 }}>
+                          {item.shipper || '-'}
+                        </Typography>
+                      </TableCell>
+                      <TableCell sx={{ py: 2 }}>
+                        <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
+                          {item.kode_barang || (item.item ? item.item.split(' - ')[0] : '-')}
+                        </Typography>
+                      </TableCell>
+                      <TableCell sx={{ py: 2 }}>
+                        <Typography variant="body2">
+                          {item.nama_barang || (item.item ? item.item.split(' - ')[1] || item.item : '-')}
+                        </Typography>
+                      </TableCell>
+                      <TableCell sx={{ py: 2, textAlign: 'center' }}>
+                        <Typography variant="body2" sx={{ fontWeight: 'bold', color: 'primary.main' }}>
+                          {(item.jumlah_sisa || item.quantity || 0).toLocaleString()}
+                        </Typography>
+                      </TableCell>
+                      <TableCell sx={{ py: 2 }}>
+                        <Chip
+                          label={item.status_barang || 'masuk warehouse'}
+                          color={
+                            item.status_barang === 'masuk warehouse' ? 'primary' :
+                            item.status_barang === 'event' ? 'info' :
+                            item.status_barang === 'mutasi antar tppB' ? 'warning' :
+                            item.status_barang === 'penjualan dalam negeri' ? 'success' :
+                            item.status_barang === 're export' ? 'secondary' : 'default'
+                          }
+                          size="small"
+                        />
+                      </TableCell>
+                      <TableCell sx={{ py: 2 }}>
+                        <Typography variant="body2">
+                          {item.pic_status || '-'}
+                        </Typography>
+                      </TableCell>
+                      <TableCell sx={{ py: 2 }}>
+                        <Typography variant="body2">
+                          {item.location || `${item.area || '-'}/${item.row || '-'}/${item.rack || '-'}`}
+                        </Typography>
+                      </TableCell>
+                      <TableCell sx={{ py: 2 }}>
+                        <Typography variant="caption">
+                          {item.tanggal_status ? new Date(item.tanggal_status).toLocaleDateString('id-ID') : '-'}
+                        </Typography>
+                      </TableCell>
+                      <TableCell align="right" sx={{ py: 2 }}>
+                        <IconButton
+                          size="small"
+                          onClick={() => handleOpenDialog(item)}
+                          sx={{ color: 'secondary.main' }}
+                        >
+                          <EditIcon fontSize="small" />
+                        </IconButton>
+                        <IconButton
+                          size="small"
+                          color="error"
+                          onClick={() => handleDeleteItem(item)}
+                        >
+                          <DeleteIcon fontSize="small" />
+                        </IconButton>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </>
+      )}
+
+      {activeTab === 1 && <WarehouseManagement />}
+
+      {/* Simplified Add/Edit Dialog */}
+      <Dialog open={dialogOpen} onClose={handleCloseDialog} maxWidth="lg" fullWidth>
+        <DialogTitle>
+          {selectedItem ? `Edit Inventory Item - ${fixedData.nama_barang}` : 'Add New Inventory Item'}
+        </DialogTitle>
+        <DialogContent>
+          <Box sx={{ mt: 2 }}>
+            <Grid container spacing={3}>
+              
+              {/* Fixed Inventory Data Section */}
+              <Grid item xs={12}>
+                <Card sx={{ mb: 2 }}>
+                  <CardContent>
+                    <Box display="flex" alignItems="center" justifyContent="space-between" mb={2}>
+                      <Typography variant="h6" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <DocumentIcon color="primary" />
+                        Fixed Inventory Data
+                      </Typography>
+                      <IconButton onClick={() => toggleSection('fixed')}>
+                        {expandedSections.fixed ? <ExpandLessIcon /> : <ExpandMoreIcon />}
+                      </IconButton>
+                    </Box>
+                    <Collapse in={expandedSections.fixed}>
+                      <Grid container spacing={2}>
+                        <Grid item xs={12} md={6}>
+                          <TextField
+                            fullWidth
+                            label="No. Pengajuan"
+                            value={fixedData.no_pengajuan}
+                            onChange={handleFixedInputChange('no_pengajuan')}
+                            InputProps={{
+                              readOnly: true,
+                              sx: { fontWeight: 'bold', bgcolor: 'grey.50' }
+                            }}
+                            helperText="Auto-generated submission number"
+                          />
+                        </Grid>
+                        <Grid item xs={12} md={6}>
+                          <TextField
+                            fullWidth
+                            label="AWB"
+                            value={fixedData.awb}
+                            onChange={handleFixedInputChange('awb')}
+                            placeholder="e.g., AWB-2024-001-AB"
+                          />
+                        </Grid>
+                        <Grid item xs={12} md={6}>
+                          <TextField
+                            fullWidth
+                            label="BL"
+                            value={fixedData.bl}
+                            onChange={handleFixedInputChange('bl')}
+                            placeholder="e.g., BL-2024-001"
+                          />
+                        </Grid>
+                        <Grid item xs={12} md={6}>
+                          <TextField
+                            fullWidth
+                            label="No. Peijinan (Bea Cukai)"
+                            value={fixedData.no_peijinan_bea_cukai}
+                            onChange={handleFixedInputChange('no_peijinan_bea_cukai')}
+                            placeholder="e.g., BC 2.5/2024/001"
+                          />
+                        </Grid>
+                        <Grid item xs={12} md={6}>
+                          <TextField
+                            fullWidth
+                            label="Kode Barang"
+                            value={fixedData.kode_barang}
+                            onChange={handleFixedInputChange('kode_barang')}
+                            placeholder="e.g., ITEM-001"
+                          />
+                        </Grid>
+                        <Grid item xs={12} md={6}>
+                          <TextField
+                            fullWidth
+                            label="Nama Barang"
+                            value={fixedData.nama_barang}
+                            onChange={handleFixedInputChange('nama_barang')}
+                            placeholder="Nama barang/jasa"
+                            required
+                          />
+                        </Grid>
+                        <Grid item xs={12} md={6}>
+                          <Autocomplete
+                            fullWidth
+                            freeSolo
+                            options={customers}
+                            getOptionLabel={(option) => {
+                              if (typeof option === 'string') return option;
+                              return option.companyName || option.legalName || '';
+                            }}
+                            value={fixedData.pemilik}
+                            onChange={(event, newValue) => {
+                              if (typeof newValue === 'string') {
+                                // User typed a new customer name
+                                setFixedData(prev => ({
+                                  ...prev,
+                                  pemilik: newValue
+                                }));
+                                
+                                // Check if this is a new customer (not in existing list)
+                                const exists = customers.some(c => 
+                                  (c.companyName === newValue || c.legalName === newValue)
+                                );
+                                
+                                if (!exists && newValue.trim()) {
+                                  // Save new customer to localStorage for future use
+                                  const newCustomer = {
+                                    id: `new-${Date.now()}`,
+                                    companyName: newValue,
+                                    legalName: newValue,
+                                    contactPerson: '',
+                                    createdAt: new Date().toISOString(),
+                                    updatedAt: new Date().toISOString()
+                                  };
+                                  
+                                  const updatedCustomers = [...customers, newCustomer];
+                                  setCustomers(updatedCustomers);
+                                  dataSyncService.setCustomerData(updatedCustomers);
+                                  localStorage.setItem('bridgeCustomers', JSON.stringify(updatedCustomers));
+                                  
+                                  console.log('✓ New customer saved:', newValue);
+                                }
+                              } else if (newValue) {
+                                // User selected an existing customer
+                                setFixedData(prev => ({
+                                  ...prev,
+                                  pemilik: newValue.companyName || newValue.legalName || ''
+                                }));
+                              } else {
+                                setFixedData(prev => ({
+                                  ...prev,
+                                  pemilik: ''
+                                }));
+                              }
+                            }}
+                            onInputChange={(event, inputValue) => {
+                              setFixedData(prev => ({
+                                ...prev,
+                                pemilik: inputValue
+                              }));
+                            }}
+                            renderInput={(params) => (
+                              <TextField
+                                {...params}
+                                label="Pemilik (Customer)"
+                                placeholder="Select existing or type new customer name"
+                                helperText="Type a new customer name to add it automatically"
+                              />
+                            )}
+                            noOptionsText="Type to add new customer"
+                            loading={loading}
+                          />
+                        </Grid>
+                        <Grid item xs={12} md={6}>
+                          <Autocomplete
+                            fullWidth
+                            freeSolo
+                            options={vendors}
+                            getOptionLabel={(option) => {
+                              if (typeof option === 'string') return option;
+                              return option.companyName || option.legalName || '';
+                            }}
+                            value={fixedData.shipper}
+                            onChange={(event, newValue) => {
+                              if (typeof newValue === 'string') {
+                                // User typed a new shipper name
+                                setFixedData(prev => ({
+                                  ...prev,
+                                  shipper: newValue
+                                }));
+                                
+                                // Check if this is a new vendor (not in existing list)
+                                const exists = vendors.some(v => 
+                                  (v.companyName === newValue || v.legalName === newValue)
+                                );
+                                
+                                if (!exists && newValue.trim()) {
+                                  // Save new vendor to localStorage for future use
+                                  const newVendor = {
+                                    id: `new-vendor-${Date.now()}`,
+                                    vendorId: `BRIV${new Date().getFullYear().toString().slice(-2)}${String(vendors.length + 1).padStart(6, '0')}`,
+                                    companyName: newValue,
+                                    legalName: newValue,
+                                    contactPerson: '',
+                                    serviceType: 'Unknown',
+                                    status: 'Active',
+                                    createdAt: new Date().toISOString(),
+                                    updatedAt: new Date().toISOString()
+                                  };
+                                  
+                                  const updatedVendors = [...vendors, newVendor];
+                                  setVendors(updatedVendors);
+                                  dataSyncService.setVendorData(updatedVendors);
+                                  localStorage.setItem('bridgeVendorData', JSON.stringify(updatedVendors));
+                                  
+                                  console.log('✓ New shipper vendor saved:', newValue);
+                                }
+                              } else if (newValue) {
+                                // User selected an existing vendor
+                                setFixedData(prev => ({
+                                  ...prev,
+                                  shipper: newValue.companyName || newValue.legalName || ''
+                                }));
+                              } else {
+                                setFixedData(prev => ({
+                                  ...prev,
+                                  shipper: ''
+                                }));
+                              }
+                            }}
+                            onInputChange={(event, inputValue) => {
+                              setFixedData(prev => ({
+                                ...prev,
+                                shipper: inputValue
+                              }));
+                            }}
+                            renderInput={(params) => (
+                              <TextField
+                                {...params}
+                                label="Shipper"
+                                placeholder="Select existing or type new shipper name"
+                                helperText="Type a new shipper name to add it automatically"
+                              />
+                            )}
+                            noOptionsText="Type to add new shipper"
+                            loading={loading}
+                          />
+                        </Grid>
+                        <Grid item xs={12} md={6}>
+                          <TextField
+                            fullWidth
+                            label="HS Code"
+                            value={fixedData.hs_code}
+                            onChange={handleFixedInputChange('hs_code')}
+                            placeholder="e.g., 3916.90.20"
+                          />
+                        </Grid>
+                        <Grid item xs={12} md={6}>
+                          <TextField
+                            fullWidth
+                            label="Country of Origin"
+                            value={fixedData.country_of_origin}
+                            onChange={handleFixedInputChange('country_of_origin')}
+                            placeholder="e.g., China, Singapore"
+                          />
+                        </Grid>
+                        <Grid item xs={12} md={6}>
+                          <TextField
+                            fullWidth
+                            label="FOB Value"
+                            type="number"
+                            value={fixedData.fob_value}
+                            onChange={handleFixedInputChange('fob_value')}
+                            placeholder="0"
+                          />
+                        </Grid>
+                        <Grid item xs={12} md={6}>
+                          <TextField
+                            fullWidth
+                            label="CIF Value"
+                            type="number"
+                            value={fixedData.cif_value}
+                            onChange={handleFixedInputChange('cif_value')}
+                            placeholder="0"
+                          />
+                        </Grid>
+                      </Grid>
+                    </Collapse>
+                  </CardContent>
+                </Card>
+              </Grid>
+
+              {/* Mutation Tracking Section */}
+              <Grid item xs={12}>
+                <Card sx={{ mb: 2 }}>
+                  <CardContent>
+                    <Box display="flex" alignItems="center" justifyContent="space-between" mb={2}>
+                      <Typography variant="h6" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <InventoryIcon color="primary" />
+                        Mutation Tracking (Activity Data)
+                      </Typography>
+                      <IconButton onClick={() => toggleSection('mutation')}>
+                        {expandedSections.mutation ? <ExpandLessIcon /> : <ExpandMoreIcon />}
+                      </IconButton>
+                    </Box>
+                    <Collapse in={expandedSections.mutation}>
+                      <Grid container spacing={2}>
+                        {/* Quantity Tracking */}
+                        <Grid item xs={12}>
+                          <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 'bold', color: 'primary.main' }}>
+                            Quantity Movement
+                          </Typography>
+                        </Grid>
+                        <Grid item xs={12} md={4}>
+                          <TextField
+                            fullWidth
+                            label="Jumlah Masuk"
+                            type="number"
+                            value={mutationData.jumlah_masuk}
+                            onChange={handleMutationInputChange('jumlah_masuk')}
+                            placeholder="0"
+                          />
+                        </Grid>
+                        <Grid item xs={12} md={4}>
+                          <TextField
+                            fullWidth
+                            label="Jumlah Keluar"
+                            type="number"
+                            value={mutationData.jumlah_keluar}
+                            onChange={handleMutationInputChange('jumlah_keluar')}
+                            placeholder="0"
+                          />
+                        </Grid>
+                        <Grid item xs={12} md={4}>
+                          <TextField
+                            fullWidth
+                            label="Jumlah Sisa"
+                            type="number"
+                            value={mutationData.jumlah_sisa}
+                            InputProps={{
+                              readOnly: true,
+                              sx: { fontWeight: 'bold' }
+                            }}
+                            helperText="Auto-calculated"
+                          />
+                        </Grid>
+
+                        {/* Status Tracking */}
+                        <Grid item xs={12}>
+                          <Typography variant="subtitle2" sx={{ mt: 2, mb: 1, fontWeight: 'bold', color: 'primary.main' }}>
+                            Status & Timeline
+                          </Typography>
+                        </Grid>
+                        <Grid item xs={12} md={4}>
+                          <FormControl fullWidth>
+                            <InputLabel>Status Barang</InputLabel>
+                            <Select
+                              value={mutationData.status_barang}
+                              onChange={handleMutationInputChange('status_barang')}
+                              label="Status Barang"
+                            >
+                              {STATUS_BARANG_OPTIONS.map(status => (
+                                <MenuItem key={status} value={status}>{status}</MenuItem>
+                              ))}
+                            </Select>
+                          </FormControl>
+                        </Grid>
+                        <Grid item xs={12} md={4}>
+                          <TextField
+                            fullWidth
+                            label="Tanggal Status"
+                            type="date"
+                            value={mutationData.tanggal_status}
+                            onChange={handleMutationInputChange('tanggal_status')}
+                            InputLabelProps={{ shrink: true }}
+                          />
+                        </Grid>
+                        <Grid item xs={12} md={4}>
+                          <TextField
+                            fullWidth
+                            label="Jam Status"
+                            type="time"
+                            value={mutationData.jam_status}
+                            onChange={handleMutationInputChange('jam_status')}
+                            InputLabelProps={{ shrink: true }}
+                          />
+                        </Grid>
+                        <Grid item xs={12} md={6}>
+                          <Autocomplete
+                            fullWidth
+                            freeSolo
+                            options={mutationTrackingService.getPICList()}
+                            value={mutationData.pic_status}
+                            onChange={(event, newValue) => {
+                              setMutationData(prev => ({
+                                ...prev,
+                                pic_status: newValue || ''
+                              }));
+                            }}
+                            onInputChange={(event, inputValue) => {
+                              setMutationData(prev => ({
+                                ...prev,
+                                pic_status: inputValue
+                              }));
+                            }}
+                            renderInput={(params) => (
+                              <TextField
+                                {...params}
+                                label="PIC Status"
+                                placeholder="Select or type PIC name"
+                                helperText="You can type a new PIC name or select from existing list"
+                              />
+                            )}
+                            noOptionsText="Type to add new PIC"
+                          />
+                        </Grid>
+                        <Grid item xs={12} md={6}>
+                          <FormControl fullWidth>
+                            <InputLabel>Condition</InputLabel>
+                            <Select
+                              value={mutationData.condition}
+                              onChange={handleMutationInputChange('condition')}
+                              label="Condition"
+                            >
+                              {CONDITIONS.map(cond => (
+                                <MenuItem key={cond} value={cond}>{cond}</MenuItem>
+                              ))}
+                            </Select>
+                          </FormControl>
+                        </Grid>
+
+                        {/* Origin & Destination */}
+                        <Grid item xs={12}>
+                          <Typography variant="subtitle2" sx={{ mt: 2, mb: 1, fontWeight: 'bold', color: 'primary.main' }}>
+                            Origin & Destination
+                          </Typography>
+                        </Grid>
+                        {getLocationFieldType() === 'autocomplete' && (
+                          <>
+                            <Grid item xs={12} md={6}>
+                              <Autocomplete
+                                fullWidth
+                                freeSolo
+                                options={getLocationOptions()}
+                                value={fixedData.origin}
+                                onChange={(event, newValue) => {
+                                  setFixedData(prev => ({
+                                    ...prev,
+                                    origin: newValue || ''
+                                  }));
+                                }}
+                                onInputChange={(event, inputValue) => {
+                                  setFixedData(prev => ({
+                                    ...prev,
+                                    origin: inputValue
+                                  }));
+                                }}
+                                renderInput={(params) => (
+                                  <TextField
+                                    {...params}
+                                    label={mutationData.status_barang === 'import' || mutationData.status_barang === 're export' ? 'Country of Origin' : 'City of Origin'}
+                                    placeholder={mutationData.status_barang === 'penjualan dalam negeri' ? 'Select or type city' : 'Select or type country'}
+                                  />
+                                )}
+                              />
+                            </Grid>
+                            <Grid item xs={12} md={6}>
+                              <Autocomplete
+                                fullWidth
+                                freeSolo
+                                options={getLocationOptions()}
+                                value={fixedData.destinasi}
+                                onChange={(event, newValue) => {
+                                  setFixedData(prev => ({
+                                    ...prev,
+                                    destinasi: newValue || ''
+                                  }));
+                                }}
+                                onInputChange={(event, inputValue) => {
+                                  setFixedData(prev => ({
+                                    ...prev,
+                                    destinasi: inputValue
+                                  }));
+                                }}
+                                renderInput={(params) => (
+                                  <TextField
+                                    {...params}
+                                    label={mutationData.status_barang === 'import' || mutationData.status_barang === 're export' ? 'Country of Destination' : 'City of Destination'}
+                                    placeholder={mutationData.status_barang === 'penjualan dalam negeri' ? 'Select or type city' : 'Select or type country'}
+                                  />
+                                )}
+                              />
+                            </Grid>
+                          </>
+                        )}
+                        {getLocationFieldType() === 'textfield' && (
+                          <>
+                            <Grid item xs={12} md={6}>
+                              <TextField
+                                fullWidth
+                                label="Origin / TPPB Asal"
+                                value={fixedData.origin}
+                                onChange={(e) => setFixedData(prev => ({
+                                  ...prev,
+                                  origin: e.target.value
+                                }))}
+                                placeholder="Enter TPPB origin"
+                              />
+                            </Grid>
+                            <Grid item xs={12} md={6}>
+                              <TextField
+                                fullWidth
+                                label="Destination / TPPB Tujuan"
+                                value={fixedData.destinasi}
+                                onChange={(e) => setFixedData(prev => ({
+                                  ...prev,
+                                  destinasi: e.target.value
+                                }))}
+                                placeholder="Enter TPPB destination"
+                              />
+                            </Grid>
+                          </>
+                        )}
+                      </Grid>
+                    </Collapse>
+                  </CardContent>
+                </Card>
+              </Grid>
+
+              {/* Location & Physical Info */}
+              <Grid item xs={12}>
+                <Card sx={{ mb: 2 }}>
+                  <CardContent>
+                    <Box display="flex" alignItems="center" justifyContent="space-between" mb={2}>
+                      <Typography variant="h6" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <LocationIcon color="primary" />
+                        Location & Physical Info
+                      </Typography>
+                      <IconButton onClick={() => toggleSection('location')}>
+                        {expandedSections.location ? <ExpandLessIcon /> : <ExpandMoreIcon />}
+                      </IconButton>
+                    </Box>
+                    <Collapse in={expandedSections.location}>
+                      <Grid container spacing={2}>
+                        <Grid item xs={12} md={3}>
+                          <TextField
+                            fullWidth
+                            label="Area"
+                            value={mutationData.area}
+                            onChange={(e) => updateLocation(e.target.value, mutationData.row, mutationData.rack)}
+                            placeholder="e.g., A, B, C, D"
+                          />
+                        </Grid>
+                        <Grid item xs={12} md={3}>
+                          <TextField
+                            fullWidth
+                            label="Row"
+                            value={mutationData.row}
+                            onChange={(e) => updateLocation(mutationData.area, e.target.value, mutationData.rack)}
+                            placeholder="e.g., 01, 02, 03"
+                          />
+                        </Grid>
+                        <Grid item xs={12} md={3}>
+                          <TextField
+                            fullWidth
+                            label="Rack"
+                            value={mutationData.rack}
+                            onChange={(e) => updateLocation(mutationData.area, mutationData.row, e.target.value)}
+                            placeholder="e.g., 05, 12, 15"
+                          />
+                        </Grid>
+                        <Grid item xs={12} md={3}>
+                          <TextField
+                            fullWidth
+                            label="Berat (kg)"
+                            type="number"
+                            value={mutationData.berat}
+                            onChange={handleMutationInputChange('berat')}
+                            placeholder="0.00"
+                            inputProps={{ step: 0.01 }}
+                          />
+                        </Grid>
+                        <Grid item xs={12}>
+                          <TextField
+                            fullWidth
+                            label="Dimensi"
+                            value={mutationData.dimensi}
+                            onChange={handleMutationInputChange('dimensi')}
+                            placeholder="e.g., 100cm x 50cm x 30cm"
+                          />
+                        </Grid>
+                      </Grid>
+                    </Collapse>
+                  </CardContent>
+                </Card>
+              </Grid>
+
+              {/* Document Management */}
+              <Grid item xs={12}>
+                <Card>
+                  <CardContent>
+                    <Box display="flex" alignItems="center" justifyContent="space-between" mb={2}>
+                      <Typography variant="h6" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <DocumentIcon color="primary" />
+                        Document Management
+                      </Typography>
+                      <IconButton onClick={() => toggleSection('documents')}>
+                        {expandedSections.documents ? <ExpandLessIcon /> : <ExpandMoreIcon />}
+                      </IconButton>
+                    </Box>
+                    <Collapse in={expandedSections.documents}>
+                      <Grid container spacing={2}>
+                        <Grid item xs={12} md={6}>
+                          <TextField
+                            fullWidth
+                            label="Nomor Dokumen Pendukung"
+                            value={mutationData.nomor_dokumen_pendukung}
+                            onChange={handleMutationInputChange('nomor_dokumen_pendukung')}
+                            placeholder="e.g., DOC-2024-001"
+                          />
+                        </Grid>
+                        <Grid item xs={12} md={6}>
+                          <TextField
+                            fullWidth
+                            label="Jenis Dokumen Pendukung"
+                            value={mutationData.jenis_dokumen_pendukung}
+                            onChange={handleMutationInputChange('jenis_dokumen_pendukung')}
+                            placeholder="e.g., Invoice, Packing List, Bill of Lading"
+                          />
+                        </Grid>
+                        <Grid item xs={12}>
+                          <TextField
+                            fullWidth
+                            label="Notes"
+                            multiline
+                            rows={3}
+                            value={mutationData.notes}
+                            onChange={handleMutationInputChange('notes')}
+                            placeholder="Additional notes or remarks"
+                          />
+                        </Grid>
+                      </Grid>
+                    </Collapse>
+                  </CardContent>
+                </Card>
+              </Grid>
+
+            </Grid>
+          </Box>
         </DialogContent>
         <DialogActions>
           <Button onClick={handleCloseDialog}>Cancel</Button>
@@ -1363,69 +1673,6 @@ const BridgeInventoryManagement = ({ onNotification }) => {
           </Button>
         </DialogActions>
       </Dialog>
-
-      {/* Goods Issue Dialog */}
-      <Dialog open={issueDialogOpen} onClose={closeIssueDialog} maxWidth="md" fullWidth>
-        <DialogTitle>Goods Issue (Pengeluaran)</DialogTitle>
-        <DialogContent>
-          <Grid container spacing={2} sx={{ mt: 1 }}>
-            <Grid item xs={12} md={4}>
-              <TextField fullWidth label="Doc Number" value={issueForm.doc_number} onChange={handleIssueInput('doc_number')} />
-            </Grid>
-            <Grid item xs={12} md={4}>
-              <TextField fullWidth type="date" label="Doc Date" value={issueForm.doc_date} onChange={handleIssueInput('doc_date')} InputLabelProps={{ shrink: true }} />
-            </Grid>
-            <Grid item xs={12} md={4}>
-              <TextField fullWidth label="Receipt / AWB" value={issueForm.receipt_number} onChange={handleIssueInput('receipt_number')} />
-            </Grid>
-
-            <Grid item xs={12}>
-              <Button size="small" onClick={addIssueLine}>Add Line</Button>
-            </Grid>
-
-            {issueForm.items.map((line, idx) => (
-              <React.Fragment key={`issue-line-${idx}`}>
-                <Grid item xs={12} md={4}>
-                  <FormControl fullWidth>
-                    <InputLabel>Inbound Reference</InputLabel>
-                    <Select value={line.inbound_id} onChange={(e) => {
-                      const inbound = (inventory || []).find(i => i.id === e.target.value);
-                      updateIssueLine(idx, 'inbound_id', e.target.value);
-                      updateIssueLine(idx, 'item_code', inbound ? inbound.item.split(' - ')[0] : '');
-                      updateIssueLine(idx, 'item_name', inbound ? inbound.item.split(' - ')[1] || inbound.item : '');
-                    }} label="Inbound Reference">
-                      <MenuItem value="">Select inbound</MenuItem>
-                      {(inventory || []).map(inv => (
-                        <MenuItem key={inv.id} value={inv.id}>{inv.bl} — {inv.item} — {inv.quantity}</MenuItem>
-                      ))}
-                    </Select>
-                  </FormControl>
-                </Grid>
-                <Grid item xs={12} md={3}>
-                  <TextField fullWidth label="Item Code" value={line.item_code} onChange={(e) => updateIssueLine(idx, 'item_code', e.target.value)} />
-                </Grid>
-                <Grid item xs={12} md={3}>
-                  <TextField fullWidth label="Item Name" value={line.item_name} onChange={(e) => updateIssueLine(idx, 'item_name', e.target.value)} />
-                </Grid>
-                <Grid item xs={12} md={2}>
-                  <TextField fullWidth type="number" label="Qty" value={line.qty} onChange={(e) => updateIssueLine(idx, 'qty', e.target.value)} />
-                </Grid>
-                <Grid item xs={12} md={12} sx={{ textAlign: 'right' }}>
-                  <Button color="error" size="small" onClick={() => removeIssueLine(idx)}>Remove</Button>
-                </Grid>
-              </React.Fragment>
-            ))}
-          </Grid>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={closeIssueDialog}>Cancel</Button>
-          <Button onClick={handleSaveIssue} variant="contained">Create Issue</Button>
-        </DialogActions>
-      </Dialog>
-      </>
-      )}
-
-      {activeTab === 1 && <WarehouseManagement />}
 
     </Box>
   );

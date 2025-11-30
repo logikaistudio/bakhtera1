@@ -5,14 +5,14 @@ import BRidgeKepabeananLayout from './BRidgeKepabeananLayout';
 export default function BRidgeKepabeanan() {
   return (
     <BRidgeKepabeananLayout
-      title="Portal Kepabeanan"
+      title="Pabean"
       subtitle="Pusat Kontrol Laporan dan Peraturan Kepabeanan"
-      breadcrumbs={['Portal Kepabeanan']}
+      breadcrumbs={['Pabean']}
     >
       <Paper elevation={1} sx={{ p: 4, backgroundColor: 'white', textAlign: 'center' }}>
         <Box sx={{ maxWidth: 600, mx: 'auto' }}>
-          <Typography variant="h5" sx={{ mb: 2, fontWeight: 'bold', color: '#667eea' }}>
-            Selamat Datang di Portal Kepabeanan
+          <Typography variant="h5" sx={{ mb: 2, fontWeight: 'bold', color: '#1976d2' }}>
+            Selamat Datang di Pabean
           </Typography>
           <Typography variant="body1" color="textSecondary" sx={{ mb: 3, lineHeight: 1.7 }}>
             Pilih salah satu laporan dari menu samping untuk memulai:

@@ -29,6 +29,9 @@ export const useDataSync = (dataType, autoLoad = true) => {
         case 'operationalCosts':
           result = await dataSyncService.getOperationalCosts();
           break;
+        case 'invoices':
+          result = await dataSyncService.getInvoices();
+          break;
         default:
           result = [];
       }
@@ -57,6 +60,9 @@ export const useDataSync = (dataType, autoLoad = true) => {
           break;
         case 'operationalCosts':
           result = await dataSyncService.createOperationalCost(itemData);
+          break;
+        case 'invoices':
+          result = await dataSyncService.createInvoice(itemData);
           break;
         default:
           throw new Error(`Create operation not supported for ${dataType}`);
@@ -91,6 +97,9 @@ export const useDataSync = (dataType, autoLoad = true) => {
         case 'operationalCosts':
           result = await dataSyncService.updateOperationalCost(id, itemData);
           break;
+        case 'invoices':
+          result = await dataSyncService.updateInvoice(id, itemData);
+          break;
         default:
           throw new Error(`Update operation not supported for ${dataType}`);
       }
@@ -123,6 +132,9 @@ export const useDataSync = (dataType, autoLoad = true) => {
           break;
         case 'operationalCosts':
           result = await dataSyncService.deleteOperationalCost(id);
+          break;
+        case 'invoices':
+          result = await dataSyncService.deleteInvoice(id);
           break;
         default:
           throw new Error(`Delete operation not supported for ${dataType}`);

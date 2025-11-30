@@ -32,6 +32,7 @@ import {
   ListItemSecondaryAction,
   Fab,
   Tooltip,
+  Autocomplete,
 } from '@mui/material';
 import {
   Add as AddIcon,
@@ -43,6 +44,14 @@ import {
   Image as ImageIcon,
   Description as DocumentIcon,
 } from '@mui/icons-material';
+
+import dataSyncService from '../services/dataSync';
+import vendorService from '../services/vendorService';
+
+// PDF Generation
+import jsPDF from 'jspdf';
+import 'jspdf-autotable';
+import * as XLSX from 'xlsx';
 
 // BC Categories for Indonesia Customs
 const BC_CATEGORIES = [
@@ -172,11 +181,9 @@ const getLocationLabel = (bcType, isOrigin = true) => {
 
 // Status options
 const STATUS_OPTIONS = [
-  { value: 'Baru Masuk', label: 'Baru Masuk' },
   { value: 'Proses BC', label: 'Proses BC' },
-  { value: 'Selesai BC', label: 'Selesai BC' },
-  { value: 'Siap Keluar', label: 'Siap Keluar' },
-  { value: 'Sudah Keluar', label: 'Sudah Keluar' }
+  { value: 'Inventory/Warehouse', label: 'Inventory/Warehouse' },
+  { value: 'Exit', label: 'Exit' }
 ];
 
 // Sample data for demonstration
@@ -216,113 +223,6 @@ const createSampleData = () => {
       ],
       createdAt: '2024-11-05T09:00:00.000Z',
       updatedAt: '2024-11-10T14:20:00.000Z'
-    },
-    {
-      id: 'WH-1731234567002',
-      awbNumber: 'AWB-002-2024',
-      blNumber: 'BL-SIN-002',
-      consignee: 'CV. Sukses Mandiri',
-      asalBC: 'BC 2.5',
-      asalLokasi: 'Jakarta',
-      tujuanBC: 'BC 2.5',
-      tujuanLokasi: 'Surabaya',
-      tanggalMasuk: '2024-11-07',
-      tanggalKeluar: '',
-      status: 'Proses BC',
-      keterangan: 'HS: 6109.10.00 - Textiles',
-      lokasi: 'Gudang B, Zona 2, Rack C-12',
-      documents: [
-        {
-          id: 'DOC-1731234567003',
-          name: 'Commercial_Invoice.pdf',
-          type: 'application/pdf',
-          size: 156432,
-          uploadDate: '2024-11-07T08:15:00.000Z',
-          url: '#'
-        }
-      ],
-      createdAt: '2024-11-07T08:00:00.000Z',
-      updatedAt: '2024-11-10T16:45:00.000Z'
-    },
-    {
-      id: 'WH-1731234567003',
-      awbNumber: 'AWB-003-2024',
-      blNumber: 'BL-SIN-003',
-      consignee: 'PT. Logistik Nusantara',
-      asalBC: 'BC 2.7',
-      asalLokasi: 'Bandung',
-      tujuanBC: 'BC 2.7',
-      tujuanLokasi: 'Jakarta',
-      tanggalMasuk: '2024-11-08',
-      tanggalKeluar: '',
-      status: 'Baru Masuk',
-      keterangan: 'HS: 3907.50.00 - Plastics',
-      lokasi: 'Gudang C, Zona 1, Rack A-08',
-      documents: [],
-      createdAt: '2024-11-08T11:30:00.000Z',
-      updatedAt: '2024-11-08T11:30:00.000Z'
-    },
-    {
-      id: 'WH-1731234567004',
-      awbNumber: 'AWB-004-2024',
-      blNumber: 'BL-SIN-004',
-      consignee: 'UD. Sumber Rejeki',
-      asalBC: 'BC 3.0',
-      asalLokasi: 'Jakarta',
-      tujuanBC: 'BC 3.0',
-      tujuanLokasi: 'Malaysia',
-      tanggalMasuk: '2024-11-06',
-      tanggalKeluar: '2024-11-09',
-      status: 'Sudah Keluar',
-      keterangan: 'HS: 8703.21.00 - Vehicle Parts',
-      lokasi: 'Gudang A, Zona 3, Rack D-15',
-      documents: [
-        {
-          id: 'DOC-1731234567004',
-          name: 'Damage_Report.pdf',
-          type: 'application/pdf',
-          size: 89432,
-          uploadDate: '2024-11-06T13:20:00.000Z',
-          url: '#'
-        }
-      ],
-      createdAt: '2024-11-06T12:00:00.000Z',
-      updatedAt: '2024-11-09T17:30:00.000Z'
-    },
-    {
-      id: 'WH-1731234567005',
-      awbNumber: 'AWB-005-2024',
-      blNumber: 'BL-SIN-005',
-      consignee: 'PT. Global Trading',
-      asalBC: 'BC 2.3',
-      asalLokasi: 'Japan',
-      tujuanBC: 'BC 2.3',
-      tujuanLokasi: 'Medan',
-      tanggalMasuk: '2024-11-09',
-      tanggalKeluar: '',
-      status: 'Selesai BC',
-      keterangan: 'HS: 2804.69.00 - Chemicals',
-      lokasi: 'Gudang B, Zona Khusus, Rack X-01',
-      documents: [
-        {
-          id: 'DOC-1731234567005',
-          name: 'Safety_Data_Sheet.pdf',
-          type: 'application/pdf',
-          size: 678234,
-          uploadDate: '2024-11-09T09:45:00.000Z',
-          url: '#'
-        },
-        {
-          id: 'DOC-1731234567006',
-          name: 'Hazardous_Material_Permit.png',
-          type: 'image/png',
-          size: 2345678,
-          uploadDate: '2024-11-09T09:50:00.000Z',
-          url: '#'
-        }
-      ],
-      createdAt: '2024-11-09T09:00:00.000Z',
-      updatedAt: '2024-11-10T12:15:00.000Z'
     }
   ];
 
@@ -349,27 +249,58 @@ const warehouseService = {
   
   create: (consignment) => {
     const data = warehouseService.getAll();
-    consignment.id = `WH-${Date.now()}`;
-    consignment.createdAt = new Date().toISOString();
-    consignment.updatedAt = new Date().toISOString();
-    consignment.documents = []; // Initialize documents array
-    data.consignments.push(consignment);
+    
+    // Ensure consignments array exists
+    if (!data.consignments) {
+      data.consignments = [];
+    }
+    
+    const newConsignment = {
+      ...consignment,
+      id: `WH-${Date.now()}`,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      documents: consignment.documents || []
+    };
+    
+    console.log('Before push - data.consignments length:', data.consignments.length);
+    data.consignments.push(newConsignment);
+    console.log('After push - data.consignments length:', data.consignments.length);
+    
     warehouseService.save(data);
-    return consignment;
+    console.log('Created consignment:', newConsignment);
+    console.log('Saved data:', data);
+    return newConsignment;
   },
   
   update: (id, updates) => {
     const data = warehouseService.getAll();
+    
+    // Ensure consignments array exists
+    if (!data.consignments) {
+      data.consignments = [];
+    }
+    
     const index = data.consignments.findIndex(c => c.id === id);
+    console.log('Update - Found index:', index, 'for ID:', id);
+    console.log('Update - Current consignments:', data.consignments.map(c => c.id));
+    
     if (index !== -1) {
-      data.consignments[index] = { 
+      const updated = { 
         ...data.consignments[index], 
         ...updates, 
+        id: data.consignments[index].id, // Preserve ID
+        createdAt: data.consignments[index].createdAt, // Preserve creation date
         updatedAt: new Date().toISOString() 
       };
+      data.consignments[index] = updated;
       warehouseService.save(data);
-      return data.consignments[index];
+      console.log('Updated consignment:', updated);
+      console.log('Saved data:', data);
+      return updated;
     }
+    
+    console.warn('Update failed - consignment not found with ID:', id);
     return null;
   },
   
@@ -406,55 +337,91 @@ const ConfirmDialog = ({ open, onClose, onConfirm, title, message, loading = fal
 // Document Management Component
 const DocumentManager = ({ consignment, onDocumentsUpdate }) => {
   const [documents, setDocuments] = useState(consignment?.documents || []);
+  const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadWarnings, setUploadWarnings] = useState([]);
 
   useEffect(() => {
     setDocuments(consignment?.documents || []);
   }, [consignment]);
 
-  const handleFileUpload = (event) => {
-    const files = Array.from(event.target.files);
-    
-    files.forEach(file => {
-      const document = {
-        id: `DOC-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-        name: file.name,
-        type: file.type,
-        size: file.size,
-        uploadDate: new Date().toISOString(),
-        url: URL.createObjectURL(file) // In real app, this would be uploaded to server
-      };
-      
-      setDocuments(prev => [...prev, document]);
-    });
+  const readFileAsDataURL = (file) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = (err) => reject(err);
+    reader.readAsDataURL(file);
+  });
 
-    // Update parent component
-    if (onDocumentsUpdate) {
-      onDocumentsUpdate([...documents, ...files.map(file => ({
-        id: `DOC-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-        name: file.name,
-        type: file.type,
-        size: file.size,
-        uploadDate: new Date().toISOString(),
-        url: URL.createObjectURL(file)
-      }))]);
+  const handleFileUpload = async (event) => {
+    const files = Array.from(event.target.files || []);
+    if (!files.length) return;
+
+    const MAX_SIZE = 5 * 1024 * 1024; // 5MB per file
+    const now = Date.now();
+    const warnings = [];
+    setUploadProgress(0);
+    setUploadWarnings([]);
+    setUploading(true);
+
+    try {
+      const validFiles = files.filter(file => {
+        if (!['application/pdf', 'image/jpeg', 'image/png', 'image/jpg'].includes(file.type)) {
+          warnings.push(`❌ ${file.name}: File type not supported (PDF, JPEG, PNG only)`);
+          return false;
+        }
+        if (file.size > MAX_SIZE) {
+          warnings.push(`⚠️ ${file.name}: File exceeds 5MB limit (${formatFileSize(file.size)})`);
+          return false;
+        }
+        return true;
+      });
+
+      if (warnings.length > 0) {
+        setUploadWarnings(warnings);
+      }
+
+      const newDocs = await Promise.all(validFiles.map(async (file, idx) => {
+        const dataUrl = await readFileAsDataURL(file);
+        setUploadProgress(Math.round(((idx + 1) / validFiles.length) * 100));
+        return {
+          id: `DOC-${now}-${idx}-${Math.random().toString(36).substr(2, 6)}`,
+          name: file.name,
+          type: file.type,
+          size: file.size,
+          uploadDate: new Date().toISOString(),
+          url: dataUrl
+        };
+      }));
+
+      const updated = [...documents, ...newDocs];
+      setDocuments(updated);
+      if (onDocumentsUpdate) onDocumentsUpdate(updated);
+      setUploadProgress(0);
+    } catch (err) {
+      console.error('Document upload error:', err);
+      setUploadWarnings([...uploadWarnings, `❌ Error: ${err.message}`]);
+      setUploadProgress(0);
+    } finally {
+      setUploading(false);
     }
   };
 
   const handleDeleteDocument = (docId) => {
-    setDocuments(prev => prev.filter(doc => doc.id !== docId));
-    if (onDocumentsUpdate) {
-      onDocumentsUpdate(documents.filter(doc => doc.id !== docId));
-    }
+    const updated = documents.filter(doc => doc.id !== docId);
+    setDocuments(updated);
+    if (onDocumentsUpdate) onDocumentsUpdate(updated);
   };
 
   const getFileIcon = (type) => {
     if (type.includes('pdf')) return <PdfIcon color="error" />;
     if (type.includes('image')) return <ImageIcon color="primary" />;
-    return <DocumentIcon color="default" />;
+    return <DocumentIcon color="disabled" />;
   };
 
+  const isImageFile = (type) => type.includes('image');
+
   const formatFileSize = (bytes) => {
-    if (bytes === 0) return '0 Bytes';
+    if (!bytes) return '0 Bytes';
     const k = 1024;
     const sizes = ['Bytes', 'KB', 'MB', 'GB'];
     const i = Math.floor(Math.log(bytes) / Math.log(k));
@@ -464,68 +431,117 @@ const DocumentManager = ({ consignment, onDocumentsUpdate }) => {
   return (
     <Box>
       <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
-        <Typography variant="h6">Documents</Typography>
+        <Typography variant="h6">📎 Dokumen</Typography>
         <Button
           variant="contained"
           component="label"
           startIcon={<UploadIcon />}
           size="small"
+          color="primary"
+          disabled={uploading}
         >
-          Upload Document
+          {uploading ? `Uploading ${uploadProgress}%...` : 'Upload Dokumen'}
           <input
             type="file"
             multiple
             accept=".pdf,.jpg,.jpeg,.png"
             onChange={handleFileUpload}
+            disabled={uploading}
             style={{ display: 'none' }}
           />
         </Button>
       </Box>
 
-      {documents.length === 0 ? (
-        <Alert severity="info">No documents uploaded yet</Alert>
-      ) : (
-        <List>
-          {documents.map((doc) => (
-            <ListItem key={doc.id} divider>
-              <Box display="flex" alignItems="center" mr={2}>
-                {getFileIcon(doc.type)}
-              </Box>
-              <ListItemText
-                primary={doc.name}
-                secondary={`${formatFileSize(doc.size)} • Uploaded: ${new Date(doc.uploadDate).toLocaleDateString('id-ID')}`}
-              />
-              <ListItemSecondaryAction>
-                <Box display="flex" gap={1}>
-                  <Button
-                    size="small"
-                    onClick={() => window.open(doc.url, '_blank')}
-                  >
-                    View
-                  </Button>
-                  <IconButton
-                    size="small"
-                    color="error"
-                    onClick={() => handleDeleteDocument(doc.id)}
-                  >
-                    <DeleteIcon />
-                  </IconButton>
-                </Box>
-              </ListItemSecondaryAction>
-            </ListItem>
+      {uploading && (
+        <Box mb={2}>
+          <Typography variant="body2" color="textSecondary" gutterBottom>
+            Progress: {uploadProgress}%
+          </Typography>
+          <Box sx={{ width: '100%', height: 6, backgroundColor: '#e0e0e0', borderRadius: 1, overflow: 'hidden' }}>
+            <Box sx={{ height: '100%', width: `${uploadProgress}%`, backgroundColor: '#4caf50', transition: 'width 0.3s ease' }} />
+          </Box>
+        </Box>
+      )}
+
+      {uploadWarnings.length > 0 && (
+        <Box mb={2}>
+          {uploadWarnings.map((warn, idx) => (
+            <Alert key={idx} severity="warning" sx={{ mb: 1, fontSize: '0.85rem' }}>
+              {warn}
+            </Alert>
           ))}
-        </List>
+        </Box>
+      )}
+
+      {documents.length === 0 ? (
+        <Alert severity="info">Belum ada dokumen - Upload file (PDF, JPEG, PNG)</Alert>
+      ) : (
+        <Box>
+          <Grid container spacing={2}>
+            {documents.map((doc) => (
+              <Grid item xs={12} key={doc.id}>
+                <Card variant="outlined" sx={{ display: 'flex', alignItems: 'center', p: 1.5 }}>
+                  {isImageFile(doc.type) && (
+                    <Box
+                      sx={{
+                        width: 60,
+                        height: 60,
+                        borderRadius: 1,
+                        marginRight: 2,
+                        backgroundImage: `url(${doc.url})`,
+                        backgroundSize: 'cover',
+                        backgroundPosition: 'center',
+                        border: '1px solid #ddd'
+                      }}
+                    />
+                  )}
+                  {!isImageFile(doc.type) && (
+                    <Box sx={{ mr: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', width: 60, height: 60, backgroundColor: '#f5f5f5', borderRadius: 1 }}>
+                      {getFileIcon(doc.type)}
+                    </Box>
+                  )}
+
+                  <Box sx={{ flex: 1 }}>
+                    <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                      {doc.name}
+                    </Typography>
+                    <Typography variant="caption" color="textSecondary">
+                      {formatFileSize(doc.size)} • {new Date(doc.uploadDate).toLocaleDateString('id-ID')}
+                    </Typography>
+                  </Box>
+
+                  <Box display="flex" gap={1}>
+                    <Button
+                      size="small"
+                      onClick={() => window.open(doc.url, '_blank')}
+                    >
+                      View
+                    </Button>
+                    <IconButton
+                      size="small"
+                      color="error"
+                      onClick={() => handleDeleteDocument(doc.id)}
+                    >
+                      <DeleteIcon fontSize="small" />
+                    </IconButton>
+                  </Box>
+                </Card>
+              </Grid>
+            ))}
+          </Grid>
+        </Box>
       )}
     </Box>
   );
 };
 
 // Form Dialog Component
+
 const ConsignmentFormDialog = ({ open, onClose, onSave, consignment, loading }) => {
   const [formData, setFormData] = useState(consignment || {
     awbNumber: '',
     blNumber: '',
-    consignee: '',
+    shipper: '',
     asalBC: 'BC 2.3',
     asalLokasi: '',
     tujuanBC: 'BC 2.3',
@@ -540,25 +556,76 @@ const ConsignmentFormDialog = ({ open, onClose, onSave, consignment, loading }) 
 
   useEffect(() => {
     if (consignment) {
-      setFormData(consignment);
-    } else {
+      // When editing, ensure all nested fields are initialized
       setFormData({
+        ...consignment,
+        noDokumen: consignment.noDokumen || '',
+        tanggalDokumen: consignment.tanggalDokumen || '',
+        quantity: consignment.quantity || { masuk: '', keluar: '' },
+        dimensi: consignment.dimensi || { masuk: '', keluar: '' },
+        berat: consignment.berat || { masuk: '', keluar: '' }
+      });
+    } else {
+      // Reset for new entry
+      setFormData({
+        noDokumen: '',
+        tanggalDokumen: '',
         awbNumber: '',
         blNumber: '',
-        consignee: '',
+        shipper: '',
         asalBC: 'BC 2.3',
         asalLokasi: '',
         tujuanBC: 'BC 2.3',
         tujuanLokasi: '',
         tanggalMasuk: '',
+        jamMasuk: '',
         tanggalKeluar: '',
-        status: 'Baru Masuk',
+        jamKeluar: '',
+        status: 'Proses BC',
         lokasi: '',
         keterangan: '',
+        quantity: { masuk: '', keluar: '' },
+        dimensi: { masuk: '', keluar: '' },
+        berat: { masuk: '', keluar: '' },
         documents: []
       });
     }
   }, [consignment, open]);
+
+  // vendors for shipper autocomplete
+  const [vendors, setVendors] = useState([]);
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const local = dataSyncService.getVendorData?.() || [];
+        if (local && local.length) {
+          if (mounted) setVendors(local);
+          return;
+        }
+      } catch (e) {
+        // ignore
+      }
+
+      try {
+        const apiVendors = await vendorService.fetchVendors();
+        if (mounted) setVendors(apiVendors || []);
+      } catch (e) {
+        // ignore
+      }
+    })();
+    return () => { mounted = false; };
+  }, []);
+
+  const handleChangeNested = (group, key, value) => {
+    setFormData(prev => ({
+      ...prev,
+      [group]: {
+        ...(prev[group] || {}),
+        [key]: value
+      }
+    }));
+  };
 
   // State for add-location dialog
   const [addLocDialog, setAddLocDialog] = useState({ open: false, field: null, isCountry: false });
@@ -586,11 +653,10 @@ const ConsignmentFormDialog = ({ open, onClose, onSave, consignment, loading }) 
   };
 
   const handleSave = async () => {
-    if (consignment) {
-      await onSave(consignment.id, formData);
-    } else {
-      await onSave(formData);
-    }
+    // Always just pass formData - parent will check consignment prop to determine if create/update
+    console.log('Form handleSave called with formData:', formData);
+    console.log('Consignment prop:', consignment);
+    await onSave(formData);
   };
 
   const handleDocumentsUpdate = (documents) => {
@@ -600,7 +666,7 @@ const ConsignmentFormDialog = ({ open, onClose, onSave, consignment, loading }) 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
       <DialogTitle>
-        {consignment ? 'Edit Consignment' : 'New Consignment'}
+        {consignment ? 'Edit Data' : 'Entry Data Baru'}
       </DialogTitle>
       <DialogContent>
         <Box sx={{ mt: 2 }}>
@@ -608,10 +674,29 @@ const ConsignmentFormDialog = ({ open, onClose, onSave, consignment, loading }) 
             <Grid item xs={12} sm={6}>
               <TextField
                 fullWidth
+                label="No. Dokumen"
+                value={formData.noDokumen}
+                onChange={(e) => handleChange('noDokumen', e.target.value)}
+              />
+            </Grid>
+            
+            <Grid item xs={12} sm={6}>
+              <TextField
+                fullWidth
+                label="Tanggal Dokumen"
+                type="date"
+                value={formData.tanggalDokumen}
+                onChange={(e) => handleChange('tanggalDokumen', e.target.value)}
+                InputLabelProps={{ shrink: true }}
+              />
+            </Grid>
+            
+            <Grid item xs={12} sm={6}>
+              <TextField
+                fullWidth
                 label="No. AWB"
                 value={formData.awbNumber}
                 onChange={(e) => handleChange('awbNumber', e.target.value)}
-                required
               />
             </Grid>
             
@@ -621,18 +706,36 @@ const ConsignmentFormDialog = ({ open, onClose, onSave, consignment, loading }) 
                 label="No. BL"
                 value={formData.blNumber}
                 onChange={(e) => handleChange('blNumber', e.target.value)}
-                required
               />
             </Grid>
             
-            <Grid item xs={12}>
-              <TextField
-                fullWidth
-                label="Consignee"
-                value={formData.consignee}
-                onChange={(e) => handleChange('consignee', e.target.value)}
-                required
-              />
+            <Grid item xs={12} sm={6}>
+              {consignment ? (
+                <Autocomplete
+                  disabled
+                  options={vendors || []}
+                  getOptionLabel={(opt) => opt.companyName || opt.name || opt.company || opt.id || ''}
+                  value={vendors.find(v => (v.companyName || v.name || v.company || v.id) === formData.shipper) || null}
+                  renderInput={(params) => (
+                    <TextField {...params} label="Shipper (dari Vendor)" variant="outlined" fullWidth />
+                  )}
+                />
+              ) : (
+                <Autocomplete
+                  options={vendors || []}
+                  getOptionLabel={(opt) => opt.companyName || opt.name || opt.company || opt.id || ''}
+                  value={vendors.find(v => (v.companyName || v.name || v.company || v.id) === formData.shipper) || null}
+                  onChange={(e, newVal) => {
+                    const label = newVal ? (newVal.companyName || newVal.name || newVal.company || newVal.id) : '';
+                    handleChange('shipper', label);
+                  }}
+                  renderInput={(params) => (
+                    <TextField {...params} label="Shipper (dari Vendor)" variant="outlined" fullWidth required />
+                  )}
+                  freeSolo
+                  clearOnEscape
+                />
+              )}
             </Grid>
             
             <Grid item xs={12} sm={6}>
@@ -729,7 +832,7 @@ const ConsignmentFormDialog = ({ open, onClose, onSave, consignment, loading }) 
               </FormControl>
             </Grid>
             
-            <Grid item xs={12} sm={6}>
+            <Grid item xs={12} sm={3}>
               <TextField
                 fullWidth
                 label="Tanggal Masuk"
@@ -741,13 +844,35 @@ const ConsignmentFormDialog = ({ open, onClose, onSave, consignment, loading }) 
               />
             </Grid>
             
-            <Grid item xs={12} sm={6}>
+            <Grid item xs={12} sm={2}>
+              <TextField
+                fullWidth
+                label="Jam Masuk"
+                type="time"
+                value={formData.jamMasuk || ''}
+                onChange={(e) => handleChange('jamMasuk', e.target.value)}
+                InputLabelProps={{ shrink: true }}
+              />
+            </Grid>
+
+            <Grid item xs={12} sm={3}>
               <TextField
                 fullWidth
                 label="Tanggal Keluar"
                 type="date"
                 value={formData.tanggalKeluar}
                 onChange={(e) => handleChange('tanggalKeluar', e.target.value)}
+                InputLabelProps={{ shrink: true }}
+              />
+            </Grid>
+
+            <Grid item xs={12} sm={2}>
+              <TextField
+                fullWidth
+                label="Jam Keluar"
+                type="time"
+                value={formData.jamKeluar || ''}
+                onChange={(e) => handleChange('jamKeluar', e.target.value)}
                 InputLabelProps={{ shrink: true }}
               />
             </Grid>
@@ -788,6 +913,68 @@ const ConsignmentFormDialog = ({ open, onClose, onSave, consignment, loading }) 
                 placeholder="e.g., HS: 8517.62.00 - Electronics"
               />
             </Grid>
+
+            <Grid item xs={12} sm={4}>
+              <TextField
+                fullWidth
+                label="Quantity Masuk"
+                type="number"
+                value={formData.quantity?.masuk ?? formData.quantity ?? ''}
+                onChange={(e) => handleChangeNested('quantity', 'masuk', e.target.value)}
+                placeholder="e.g., 100"
+              />
+            </Grid>
+            <Grid item xs={12} sm={4}>
+              <TextField
+                fullWidth
+                label="Quantity Keluar"
+                type="number"
+                value={formData.quantity?.keluar ?? ''}
+                onChange={(e) => handleChangeNested('quantity', 'keluar', e.target.value)}
+                placeholder="e.g., 50"
+              />
+            </Grid>
+
+            <Grid item xs={12} sm={4}>
+              <TextField
+                fullWidth
+                label="Dimensi (P x L x T) Masuk"
+                value={formData.dimensi?.masuk ?? ''}
+                onChange={(e) => handleChangeNested('dimensi', 'masuk', e.target.value)}
+                placeholder="e.g., 120x80x60 cm"
+              />
+            </Grid>
+            <Grid item xs={12} sm={4}>
+              <TextField
+                fullWidth
+                label="Dimensi (P x L x T) Keluar"
+                value={formData.dimensi?.keluar ?? ''}
+                onChange={(e) => handleChangeNested('dimensi', 'keluar', e.target.value)}
+                placeholder="e.g., 120x80x60 cm"
+              />
+            </Grid>
+
+            <Grid item xs={12} sm={4}>
+              <TextField
+                fullWidth
+                label="Berat Masuk (kg)"
+                type="number"
+                value={formData.berat?.masuk ?? ''}
+                onChange={(e) => handleChangeNested('berat', 'masuk', e.target.value)}
+                placeholder="e.g., 150"
+              />
+            </Grid>
+            <Grid item xs={12} sm={4}>
+              <TextField
+                fullWidth
+                label="Berat Keluar (kg)"
+                type="number"
+                value={formData.berat?.keluar ?? ''}
+                onChange={(e) => handleChangeNested('berat', 'keluar', e.target.value)}
+                placeholder="e.g., 75"
+              />
+            </Grid>
+
           </Grid>
 
           {/* Document Management */}
@@ -812,9 +999,6 @@ const ConsignmentFormDialog = ({ open, onClose, onSave, consignment, loading }) 
             fullWidth
             variant="standard"
             onChange={(e) => {
-              // store temporarily on component level using local state inside dialog via DOM event
-              // but to keep code simple, we'll keep value in a small ref-like closure
-              // we'll store it on addLocDialog.value
               setAddLocDialog(prev => ({ ...prev, value: e.target.value }));
             }}
             defaultValue=""
@@ -877,7 +1061,7 @@ const DetailViewDialog = ({ open, onClose, consignment, onEdit, onDelete, onDisp
     <Dialog open={open} onClose={onClose} maxWidth="lg" fullWidth>
       <DialogTitle>
         <Box display="flex" justifyContent="space-between" alignItems="center">
-          <Typography variant="h6">Consignment Details</Typography>
+          <Typography variant="h6">Detail Data</Typography>
           <Chip 
             label={consignment.status} 
             color={
@@ -911,9 +1095,9 @@ const DetailViewDialog = ({ open, onClose, consignment, onEdit, onDelete, onDisp
                     </Typography>
                   </Grid>
                   <Grid item xs={12}>
-                    <Typography variant="body2" color="textSecondary">Consignee</Typography>
+                    <Typography variant="body2" color="textSecondary">Shipper</Typography>
                     <Typography variant="body1">
-                      {consignment.consignee || 'N/A'}
+                      {consignment.shipper || consignment.vendor || consignment.consignee || 'N/A'}
                     </Typography>
                   </Grid>
                   <Grid item xs={12}>
@@ -958,7 +1142,7 @@ const DetailViewDialog = ({ open, onClose, consignment, onEdit, onDelete, onDisp
             <Card variant="outlined">
               <CardContent>
                 <Typography variant="h6" gutterBottom>
-                  📅 Timeline
+                  📅 Waktu Masuk
                 </Typography>
                 <Box display="flex" flexDirection="column" gap={1}>
                   <Box>
@@ -968,9 +1152,9 @@ const DetailViewDialog = ({ open, onClose, consignment, onEdit, onDelete, onDisp
                     </Typography>
                   </Box>
                   <Box>
-                    <Typography variant="body2" color="textSecondary">Tanggal Keluar</Typography>
-                    <Typography variant="body1">
-                      {consignment.tanggalKeluar ? new Date(consignment.tanggalKeluar).toLocaleDateString('id-ID') : 'N/A'}
+                    <Typography variant="body2" color="textSecondary">Jam Masuk</Typography>
+                    <Typography variant="body1" sx={{ fontFamily: 'monospace' }}>
+                      {consignment.jamMasuk || 'N/A'}
                     </Typography>
                   </Box>
                 </Box>
@@ -978,7 +1162,30 @@ const DetailViewDialog = ({ open, onClose, consignment, onEdit, onDelete, onDisp
             </Card>
           </Grid>
 
-          {/* Location */}
+          <Grid item xs={12} sm={6}>
+            <Card variant="outlined">
+              <CardContent>
+                <Typography variant="h6" gutterBottom>
+                  📅 Waktu Keluar
+                </Typography>
+                <Box display="flex" flexDirection="column" gap={1}>
+                  <Box>
+                    <Typography variant="body2" color="textSecondary">Tanggal Keluar</Typography>
+                    <Typography variant="body1">
+                      {consignment.tanggalKeluar ? new Date(consignment.tanggalKeluar).toLocaleDateString('id-ID') : 'N/A'}
+                    </Typography>
+                  </Box>
+                  <Box>
+                    <Typography variant="body2" color="textSecondary">Jam Keluar</Typography>
+                    <Typography variant="body1" sx={{ fontFamily: 'monospace' }}>
+                      {consignment.jamKeluar || 'N/A'}
+                    </Typography>
+                  </Box>
+                </Box>
+              </CardContent>
+            </Card>
+          </Grid>
+
           <Grid item xs={12} sm={6}>
             <Card variant="outlined">
               <CardContent>
@@ -1082,24 +1289,30 @@ const WarehouseManagement = () => {
   const [loading, setLoading] = useState(false);
   const [dispatchLoading, setDispatchLoading] = useState(false);
   const [notification, setNotification] = useState({ open: false, message: '', severity: 'success' });
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
 
   // Load data
   const loadData = useCallback(() => {
+    console.log('loadData called');
     const data = warehouseService.getAll();
+    console.log('Loaded data from service:', data);
     setConsignments(data.consignments || []);
+    console.log('Set consignments state to:', data.consignments || []);
   }, []);
 
+  // Load data whenever refreshTrigger changes
   useEffect(() => {
     loadData();
-  }, [loadData]);
+  }, [loadData, refreshTrigger]);
 
   // Filter consignments
   const filteredConsignments = consignments.filter(consignment => {
+    const shipperVal = (consignment.shipper || consignment.vendor || consignment.consignee || '').toLowerCase();
     const matchesSearch =
       consignment.awbNumber?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       consignment.blNumber?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      consignment.consignee?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      consignment.tujuanBarang?.toLowerCase().includes(searchTerm.toLowerCase());
+      shipperVal.includes(searchTerm.toLowerCase()) ||
+      (consignment.tujuanBarang || '').toLowerCase().includes(searchTerm.toLowerCase());
     return matchesSearch;
   });
 
@@ -1128,26 +1341,54 @@ const WarehouseManagement = () => {
   };
 
   const handleSave = async (data) => {
+    console.log('Parent handleSave called with data:', data);
+    console.log('selectedConsignment:', selectedConsignment);
+    
     setLoading(true);
     try {
+      let result;
       if (selectedConsignment) {
-        const updated = warehouseService.update(selectedConsignment.id, data);
-        setNotification({ open: true, message: 'Consignment updated successfully!', severity: 'success' });
+        // Update existing consignment
+        console.log('Updating consignment with ID:', selectedConsignment.id);
+        result = warehouseService.update(selectedConsignment.id, data);
+        setNotification({ open: true, message: 'Consignment berhasil diperbarui!', severity: 'success' });
         // Non-blocking server sync
-        syncToLocalServer('PUT', `${LOCAL_API}/api/consignments/${encodeURIComponent(updated.id)}`, updated);
+        syncToLocalServer('PUT', `${LOCAL_API}/api/consignments/${encodeURIComponent(result.id)}`, result);
       } else {
-        const created = warehouseService.create(data);
-        setNotification({ open: true, message: 'Consignment created successfully!', severity: 'success' });
+        // Create new consignment
+        console.log('Creating new consignment');
+        result = warehouseService.create(data);
+        setNotification({ open: true, message: 'Consignment berhasil dibuat!', severity: 'success' });
         // Non-blocking server sync
-        syncToLocalServer('POST', `${LOCAL_API}/api/consignments`, created);
+        syncToLocalServer('POST', `${LOCAL_API}/api/consignments`, result);
       }
+      
+      console.log('Result after save:', result);
+      
+      // Auto-trigger tanggalMasuk if status is Inventory/Warehouse
+      if (result && result.status === 'Inventory/Warehouse' && !result.tanggalMasuk) {
+        console.log('Auto-setting tanggalMasuk for Inventory status');
+        const today = new Date().toISOString().split('T')[0];
+        result.tanggalMasuk = today;
+        result.jamMasuk = new Date().toTimeString().split(' ')[0];
+        warehouseService.update(result.id, result);
+      }
+      
+      // Close all dialogs
       setDialogOpen(false);
-      loadData();
+      setDetailDialogOpen(false);
+      setSelectedConsignment(null);
+      
+      // Trigger data refresh with small delay to ensure localStorage is updated
+      setTimeout(() => {
+        console.log('Triggering refresh');
+        setRefreshTrigger(prev => prev + 1);
+      }, 100);
     } catch (error) {
       console.error('Save error:', error);
       setNotification({ 
         open: true, 
-        message: `Error saving consignment: ${error.message}`, 
+        message: `Error menyimpan consignment: ${error.message}`, 
         severity: 'error' 
       });
     } finally {
@@ -1162,18 +1403,28 @@ const WarehouseManagement = () => {
   const confirmDelete = async () => {
     setLoading(true);
     try {
+      const consignmentId = confirmDialog.consignment.id;
+      
       // delete locally first
-      warehouseService.delete(confirmDialog.consignment.id);
-      setNotification({ open: true, message: 'Consignment deleted successfully!', severity: 'success' });
+      warehouseService.delete(consignmentId);
+      setNotification({ open: true, message: 'Consignment berhasil dihapus!', severity: 'success' });
+      
       // attempt to delete on local storage server (non-blocking)
-      syncToLocalServer('DELETE', `${LOCAL_API}/api/consignments/${encodeURIComponent(confirmDialog.consignment.id)}`);
+      syncToLocalServer('DELETE', `${LOCAL_API}/api/consignments/${encodeURIComponent(consignmentId)}`);
+      
       setConfirmDialog({ open: false, consignment: null });
-      loadData();
+      setDetailDialogOpen(false);
+      setSelectedConsignment(null);
+      
+      // Force reload data
+      setTimeout(() => {
+        setRefreshTrigger(prev => prev + 1);
+      }, 100);
     } catch (error) {
       console.error('Delete error:', error);
       setNotification({ 
         open: true, 
-        message: `Error deleting consignment: ${error.message}`, 
+        message: `Error menghapus consignment: ${error.message}`, 
         severity: 'error' 
       });
     } finally {
@@ -1188,7 +1439,10 @@ const WarehouseManagement = () => {
 
   const handleEditFromDetail = (consignment) => {
     setDetailDialogOpen(false);
-    setSelectedConsignment(consignment);
+    // Refresh data terlebih dahulu untuk memastikan kita punya data terbaru
+    const latestData = warehouseService.getAll();
+    const latest = latestData.consignments.find(c => c.id === consignment.id);
+    setSelectedConsignment(latest || consignment);
     setDialogOpen(true);
   };
 
@@ -1290,6 +1544,175 @@ const WarehouseManagement = () => {
     return locationMap[location] || null;
   };
 
+  // Export data functions
+  const exportToPDF = (dataToExport = filteredConsignments) => {
+    try {
+      const doc = new jsPDF();
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const margin = 10;
+      
+      // Header
+      doc.setFontSize(16);
+      doc.text('WAREHOUSE MANAGEMENT DATA REPORT', margin, 15);
+      
+      // Export info
+      doc.setFontSize(10);
+      doc.text(`Generated: ${new Date().toLocaleString('id-ID')}`, margin, 25);
+      doc.text(`Total Records: ${dataToExport.length}`, margin, 30);
+      
+      // Table Data
+      const tableData = dataToExport.map(c => [
+        c.id || '-',
+        c.awbNumber || '-',
+        c.blNumber || '-',
+        (c.shipper || c.vendor || c.consignee) || '-',
+        c.asalBC || '-',
+        c.status || '-',
+        c.tanggalMasuk ? new Date(c.tanggalMasuk).toLocaleDateString('id-ID') : '-'
+      ]);
+      
+      doc.autoTable({
+        startY: 35,
+        head: [['ID', 'AWB', 'BL', 'Shipper', 'BC Type', 'Status', 'Tgl Masuk']],
+        body: tableData,
+        margin: { top: 35, bottom: 10, left: margin, right: margin },
+        didDrawPage: () => {
+          doc.setFontSize(9);
+          doc.text(
+            `Page ${doc.internal.getPages().length}`,
+            pageWidth - margin - 20,
+            pageHeight - 10
+          );
+        }
+      });
+      
+      doc.save('warehouse_data.pdf');
+      setNotification({ open: true, message: 'PDF exported successfully!', severity: 'success' });
+    } catch (error) {
+      console.error('PDF export error:', error);
+      setNotification({ open: true, message: `Export error: ${error.message}`, severity: 'error' });
+    }
+  };
+
+  const exportToCSV = (dataToExport = filteredConsignments) => {
+    try {
+      const headers = ['ID', 'AWB', 'BL', 'Shipper', 'BC Type', 'Status', 'Tanggal Masuk', 'Tanggal Keluar', 'Keterangan'];
+      const rows = dataToExport.map(c => [
+        c.id || '',
+        c.awbNumber || '',
+        c.blNumber || '',
+        (c.shipper || c.vendor || c.consignee) || '',
+        c.asalBC || '',
+        c.status || '',
+        c.tanggalMasuk || '',
+        c.tanggalKeluar || '',
+        c.keterangan || ''
+      ]);
+      
+      const csvContent = [
+        headers.join(','),
+        ...rows.map(row => row.map(cell => `"${cell}"`).join(','))
+      ].join('\n');
+      
+      const blob = new Blob([csvContent], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `warehouse_data_${new Date().getTime()}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      
+      setNotification({ open: true, message: 'CSV exported successfully!', severity: 'success' });
+    } catch (error) {
+      console.error('CSV export error:', error);
+      setNotification({ open: true, message: `Export error: ${error.message}`, severity: 'error' });
+    }
+  };
+
+  const exportToXLSX = (dataToExport = filteredConsignments) => {
+    try {
+      const wsData = [
+        ['ID','AWB','BL','Shipper','BC Type','Status','Tanggal Masuk','Tanggal Keluar','Keterangan']
+      ];
+      dataToExport.forEach(c => {
+        wsData.push([
+          c.id || '',
+          c.awbNumber || '',
+          c.blNumber || '',
+          (c.shipper || c.vendor || c.consignee) || '',
+          c.asalBC || '',
+          c.status || '',
+          c.tanggalMasuk || '',
+          c.tanggalKeluar || '',
+          c.keterangan || ''
+        ]);
+      });
+
+      const ws = XLSX.utils.aoa_to_sheet(wsData);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Warehouse');
+      XLSX.writeFile(wb, `warehouse_data_${Date.now()}.xlsx`);
+
+      setNotification({ open: true, message: 'XLSX exported successfully!', severity: 'success' });
+    } catch (error) {
+      console.error('XLSX export error:', error);
+      setNotification({ open: true, message: `Export error: ${error.message}`, severity: 'error' });
+    }
+  };
+
+  const exportToTXT = (dataToExport = filteredConsignments) => {
+    try {
+      const lines = dataToExport.map(c => {
+        return [`ID: ${c.id || ''}`,
+                `AWB: ${c.awbNumber || ''}`,
+                `BL: ${c.blNumber || ''}`,
+                `Shipper: ${(c.shipper || c.vendor || c.consignee) || ''}`,
+                `BC Type: ${c.asalBC || ''}`,
+                `Status: ${c.status || ''}`,
+                `Tanggal Masuk: ${c.tanggalMasuk || ''}`,
+                `Tanggal Keluar: ${c.tanggalKeluar || ''}`,
+                `Keterangan: ${c.keterangan || ''}`].join(' | ');
+      }).join('\n');
+
+      const blob = new Blob([lines], { type: 'text/plain' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `warehouse_data_${Date.now()}.txt`;
+      a.click();
+      URL.revokeObjectURL(url);
+
+      setNotification({ open: true, message: 'TXT exported successfully!', severity: 'success' });
+    } catch (error) {
+      console.error('TXT export error:', error);
+      setNotification({ open: true, message: `Export error: ${error.message}`, severity: 'error' });
+    }
+  };
+
+  const handleExportData = (type, format) => {
+    try {
+      const dataToExport = type === 'filtered' ? filteredConsignments : consignments;
+      
+      if (format === 'pdf') {
+        exportToPDF(dataToExport);
+      } else if (format === 'csv') {
+        exportToCSV(dataToExport);
+      } else if (format === 'xlsx') {
+        exportToXLSX(dataToExport);
+      } else if (format === 'txt') {
+        exportToTXT(dataToExport);
+      }
+    } catch (error) {
+      console.error('Export error:', error);
+      setNotification({
+        open: true,
+        message: `Error exporting data: ${error.message}`,
+        severity: 'error'
+      });
+    }
+  };
+
   const getStatusColor = (status) => {
     switch (status) {
       case 'Baru Masuk': return 'default';
@@ -1307,166 +1730,205 @@ const WarehouseManagement = () => {
         <Typography variant="h4" sx={{ fontWeight: 'bold' }}>
           Warehouse Management
         </Typography>
-        <Button variant="contained" startIcon={<AddIcon />} onClick={handleAdd}>
-          Add New Entry
-        </Button>
+        <Box display="flex" gap={1}>
+          <Button variant="contained" startIcon={<AddIcon />} onClick={handleAdd}>
+            Add New Entry
+          </Button>
+
+          <Button
+            variant="outlined"
+            size="small"
+            startIcon={<PdfIcon />}
+            onClick={() => handleExportData('filtered', 'pdf')}
+            title="Export filtered data as PDF"
+          >
+            PDF
+          </Button>
+
+          <Button
+            variant="outlined"
+            size="small"
+            onClick={() => handleExportData('filtered', 'csv')}
+            title="Export filtered data as CSV"
+          >
+            CSV
+          </Button>
+
+          <Button
+            variant="outlined"
+            size="small"
+            onClick={() => handleExportData('filtered', 'xlsx')}
+            title="Export filtered data as XLSX"
+          >
+            XLSX
+          </Button>
+
+          <Button
+            variant="outlined"
+            size="small"
+            onClick={() => handleExportData('filtered', 'txt')}
+            title="Export filtered data as TXT"
+          >
+            TXT
+          </Button>
+
+          <Button 
+            variant="outlined" 
+            size="small"
+            onClick={() => handleExportData('all', 'pdf')}
+            title="Export all data summary as PDF"
+          >
+            📋 Summary
+          </Button>
+        </Box>
       </Box>
 
       {/* Search */}
       <Paper sx={{ p: 2, mb: 2 }}>
-        <TextField
+          <TextField
           fullWidth
-          label="Search AWB, BL Number, or Consignee..."
+          label="Search AWB, BL Number, or Shipper..."
           variant="outlined"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
         />
       </Paper>
 
-      {/* Main Table */}
-      <Box sx={{ width: '100%', overflowX: 'auto' }}>
-        <TableContainer component={Paper} sx={{ maxHeight: 600, minWidth: '800px' }}>
-          <Table size="small" stickyHeader>
-            <TableHead>
-              <TableRow sx={{ backgroundColor: '#f5f5f5' }}>
-                <TableCell sx={{ fontSize: '0.75rem', fontWeight: 'bold', py: 1, minWidth: '100px' }}>No. AWB</TableCell>
-                <TableCell sx={{ fontSize: '0.75rem', fontWeight: 'bold', py: 1, minWidth: '100px' }}>No. BL</TableCell>
-                <TableCell sx={{ fontSize: '0.75rem', fontWeight: 'bold', py: 1, minWidth: '180px' }}>Consignee</TableCell>
-                <TableCell sx={{ fontSize: '0.75rem', fontWeight: 'bold', py: 1, minWidth: '100px' }}>Asal BC</TableCell>
-                <TableCell sx={{ fontSize: '0.75rem', fontWeight: 'bold', py: 1, minWidth: '100px' }}>Lokasi Asal</TableCell>
-                <TableCell sx={{ fontSize: '0.75rem', fontWeight: 'bold', py: 1, minWidth: '100px' }}>Tujuan BC</TableCell>
-                <TableCell sx={{ fontSize: '0.75rem', fontWeight: 'bold', py: 1, minWidth: '100px' }}>Lokasi Tujuan</TableCell>
-                <TableCell sx={{ fontSize: '0.75rem', fontWeight: 'bold', py: 1, minWidth: '100px' }}>Tgl Masuk</TableCell>
-                <TableCell sx={{ fontSize: '0.75rem', fontWeight: 'bold', py: 1, minWidth: '100px' }}>Tgl Keluar</TableCell>
-                <TableCell sx={{ fontSize: '0.75rem', fontWeight: 'bold', py: 1, minWidth: '100px' }}>Status</TableCell>
-                <TableCell sx={{ fontSize: '0.75rem', fontWeight: 'bold', py: 1, minWidth: '150px' }}>Lokasi</TableCell>
-                <TableCell sx={{ fontSize: '0.75rem', fontWeight: 'bold', py: 1, minWidth: '200px' }}>Keterangan</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {filteredConsignments.map((consignment) => {
-                // Parse keterangan for HS Code and goods type
-                const keteranganParts = consignment.keterangan ? consignment.keterangan.split(' - ') : [];
-                const hsCode = keteranganParts[0] || '';
-                const goodsType = keteranganParts[1] || '';
-                
-                return (
-                  <TableRow
-                    key={consignment.id}
-                    hover
-                    sx={{
-                      '&:hover': { backgroundColor: '#f0f8ff', cursor: 'pointer' },
-                      '&:active': { backgroundColor: '#e6f3ff' }
-                    }}
-                    onClick={() => handleView(consignment)}
-                  >
-                    <TableCell sx={{ py: 1, fontSize: '0.75rem' }}>
-                      <Typography variant="body2">
-                        {consignment.awbNumber || '-'}
-                      </Typography>
-                    </TableCell>
-                    <TableCell sx={{ py: 1, fontSize: '0.75rem' }}>
-                      <Typography variant="body2">
-                        {consignment.blNumber || '-'}
-                      </Typography>
-                    </TableCell>
-                    <TableCell sx={{ py: 1, fontSize: '0.75rem' }}>
-                      <Typography variant="body2" sx={{ lineHeight: 1.3 }}>
-                        {consignment.consignee || '-'}
-                      </Typography>
-                    </TableCell>
-                    <TableCell sx={{ py: 1, fontSize: '0.75rem' }}>
-                      <Chip
-                        label={consignment.asalBC || 'BC 2.3'}
-                        size="small"
-                        variant="outlined"
-                        sx={{ fontSize: '0.7rem', height: 24 }}
-                      />
-                    </TableCell>
-                    <TableCell sx={{ py: 1, fontSize: '0.75rem' }}>
-                      <Typography variant="body2" sx={{ fontSize: '0.75rem' }}>
-                        {consignment.asalLokasi || '-'}
-                      </Typography>
-                    </TableCell>
-                    <TableCell sx={{ py: 1, fontSize: '0.75rem' }}>
-                      <Chip
-                        label={consignment.tujuanBC || 'BC 2.3'}
-                        size="small"
-                        variant="outlined"
-                        sx={{ fontSize: '0.7rem', height: 24 }}
-                      />
-                    </TableCell>
-                    <TableCell sx={{ py: 1, fontSize: '0.75rem' }}>
-                      <Typography variant="body2" sx={{ fontSize: '0.75rem' }}>
-                        {consignment.tujuanLokasi || '-'}
-                      </Typography>
-                    </TableCell>
-                    <TableCell sx={{ py: 1, fontSize: '0.75rem' }}>
-                      <Typography variant="body2">
-                        {consignment.tanggalMasuk ?
-                          new Date(consignment.tanggalMasuk).toLocaleDateString('id-ID') :
-                          '-'
-                        }
-                      </Typography>
-                    </TableCell>
-                    <TableCell sx={{ py: 1, fontSize: '0.75rem' }}>
-                      <Typography variant="body2">
-                        {consignment.tanggalKeluar ?
-                          new Date(consignment.tanggalKeluar).toLocaleDateString('id-ID') :
-                          '-'
-                        }
-                      </Typography>
-                    </TableCell>
-                    <TableCell sx={{ py: 1, fontSize: '0.75rem' }}>
-                      <Chip
-                        label={consignment.status || 'Baru Masuk'}
-                        color={getStatusColor(consignment.status)}
-                        size="small"
-                        sx={{ fontSize: '0.7rem', height: 24 }}
-                      />
-                    </TableCell>
-                    <TableCell sx={{ py: 1, fontSize: '0.75rem' }}>
-                      <Typography variant="body2" sx={{ lineHeight: 1.3 }}>
-                        {consignment.lokasi || '-'}
-                      </Typography>
-                    </TableCell>
-                    <TableCell sx={{ py: 1, fontSize: '0.75rem' }}>
-                      <Box>
-                        {hsCode && (
-                          <Typography variant="body2" sx={{ fontWeight: 'bold', lineHeight: 1.2 }}>
-                            {hsCode}
-                          </Typography>
-                        )}
-                        {goodsType && (
-                          <Typography variant="body2" sx={{ lineHeight: 1.2, color: 'text.secondary' }}>
-                            {goodsType}
-                          </Typography>
-                        )}
-                        {!hsCode && !goodsType && (
-                          <Typography variant="body2" color="text.secondary">
-                            -
-                          </Typography>
-                        )}
-                      </Box>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-              {filteredConsignments.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={12} align="center">
-                    <Typography color="textSecondary" sx={{ py: 2, fontSize: '0.75rem' }}>
-                      {consignments.length === 0 ?
-                        'No entries found. Add your first entry!' :
-                        'No entries match your search criteria.'
-                      }
-                    </Typography>
-                  </TableCell>
+      {/* Data Umum + Barang Masuk / Barang Keluar layout */}
+      <Box sx={{ width: '100%' }}>
+        {/* Data Umum (full-width) */}
+        <Paper sx={{ p: 2, mb: 2, boxShadow: '0 1px 6px rgba(0,0,0,0.08)', borderRadius: 3 }}>
+          <Typography variant="h6" sx={{ mb: 1, fontWeight: '600' }}>Data Umum</Typography>
+          <TableContainer>
+            <Table size="small">
+              <TableHead>
+                <TableRow sx={{ backgroundColor: '#fafafa' }}>
+                  <TableCell>No. Dokumen</TableCell>
+                  <TableCell>Tanggal</TableCell>
+                  <TableCell>AWB/BL</TableCell>
+                  <TableCell>Shipper</TableCell>
+                  <TableCell>Durasi Warehouse</TableCell>
+                  <TableCell>Keterangan</TableCell>
                 </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </TableContainer>
+              </TableHead>
+              <TableBody>
+                {filteredConsignments.map(c => {
+                  const tanggal = c.tanggalMasuk ? new Date(c.tanggalMasuk) : (c.createdAt ? new Date(c.createdAt) : null);
+                  const tglKeluar = c.tanggalKeluar ? new Date(c.tanggalKeluar) : null;
+                  let durasi = '-';
+                  if (tanggal && tglKeluar) {
+                    const diffMs = Math.abs(tglKeluar - tanggal);
+                    const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+                    durasi = `${diffDays}`;
+                  } else if (tanggal && !tglKeluar) {
+                    const diffMs = Math.abs(new Date() - tanggal);
+                    const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+                    durasi = `${diffDays}`;
+                  }
+
+                  // Check if durasi > 60 days
+                  const durasiDays = parseInt(durasi) || 0;
+                  const isDurationHigh = durasiDays > 60;
+
+                  return (
+                    <TableRow key={c.id} hover onClick={() => handleView(c)} sx={{ cursor: 'pointer' }}>
+                      <TableCell>{c.id || '-'}</TableCell>
+                      <TableCell>{tanggal ? tanggal.toLocaleDateString('id-ID') : '-'}</TableCell>
+                      <TableCell>{(c.awbNumber || c.blNumber) ? `${c.awbNumber || '-'} / ${c.blNumber || '-'}` : '-'}</TableCell>
+                      <TableCell sx={{ minWidth: 180 }}>{c.shipper || c.vendor || c.consignee || '-'}</TableCell>
+                      <TableCell sx={{ color: isDurationHigh ? '#d32f2f' : 'inherit', fontWeight: isDurationHigh ? 'bold' : 'normal' }}>
+                        {durasi}
+                      </TableCell>
+                      <TableCell>{c.keterangan || '-'}</TableCell>
+                    </TableRow>
+                  );
+                })}
+                {filteredConsignments.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={6} align="center">Tidak ada data tersedia</TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </Paper>
+
+        {/* Barang Masuk & Barang Keluar side-by-side */}
+        <Grid container spacing={2}>
+          <Grid item xs={12} md={6}>
+            <Paper sx={{ p: 2, boxShadow: '0 1px 6px rgba(0,0,0,0.08)', borderRadius: 3 }}>
+              <Typography variant="h6" sx={{ mb: 1, fontWeight: '600' }}>Barang Masuk</Typography>
+              <TableContainer>
+                <Table size="small">
+                  <TableHead>
+                    <TableRow sx={{ backgroundColor: '#fafafa' }}>
+                      <TableCell>Tanggal Masuk & Jam</TableCell>
+                      <TableCell>Lokasi Asal</TableCell>
+                      <TableCell>Jenis BC</TableCell>
+                      <TableCell>Quantity</TableCell>
+                      <TableCell>Dimensi</TableCell>
+                      <TableCell>Berat</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {filteredConsignments.map(c => (
+                      <TableRow key={`in-${c.id}`} hover onClick={() => handleView(c)} sx={{ cursor: 'pointer' }}>
+                        <TableCell>{c.tanggalMasuk ? new Date(c.tanggalMasuk).toLocaleString('id-ID') : (c.createdAt ? new Date(c.createdAt).toLocaleString('id-ID') : '-')}</TableCell>
+                        <TableCell>{c.asalLokasi || '-'}</TableCell>
+                        <TableCell>{c.asalBC || '-'}</TableCell>
+                        <TableCell>{c.quantity?.masuk ?? c.quantity ?? '-'}</TableCell>
+                        <TableCell>{c.dimensi?.masuk ?? c.dimensi ?? '-'}</TableCell>
+                        <TableCell>{c.berat?.masuk ?? c.berat ?? '-'}</TableCell>
+                      </TableRow>
+                    ))}
+                    {filteredConsignments.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={6} align="center">Tidak ada barang masuk</TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            </Paper>
+          </Grid>
+
+          <Grid item xs={12} md={6}>
+            <Paper sx={{ p: 2, boxShadow: '0 1px 6px rgba(0,0,0,0.08)', borderRadius: 3 }}>
+              <Typography variant="h6" sx={{ mb: 1, fontWeight: '600' }}>Barang Keluar</Typography>
+              <TableContainer>
+                <Table size="small">
+                  <TableHead>
+                    <TableRow sx={{ backgroundColor: '#fafafa' }}>
+                      <TableCell>Tanggal Keluar & Jam</TableCell>
+                      <TableCell>Lokasi Tujuan</TableCell>
+                      <TableCell>Jenis BC</TableCell>
+                      <TableCell>Quantity</TableCell>
+                      <TableCell>Dimensi</TableCell>
+                      <TableCell>Berat</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {filteredConsignments.map(c => (
+                      <TableRow key={`out-${c.id}`} hover onClick={() => handleView(c)} sx={{ cursor: 'pointer' }}>
+                        <TableCell>{c.tanggalKeluar ? new Date(c.tanggalKeluar).toLocaleString('id-ID') : '-'}</TableCell>
+                        <TableCell>{c.tujuanLokasi || '-'}</TableCell>
+                        <TableCell>{c.tujuanBC || '-'}</TableCell>
+                        <TableCell>{c.quantity?.keluar ?? c.quantity ?? '-'}</TableCell>
+                        <TableCell>{c.dimensi?.keluar ?? c.dimensi ?? '-'}</TableCell>
+                        <TableCell>{c.berat?.keluar ?? c.berat ?? '-'}</TableCell>
+                      </TableRow>
+                    ))}
+                    {filteredConsignments.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={6} align="center">Tidak ada barang keluar</TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            </Paper>
+          </Grid>
+        </Grid>
       </Box>
 
       {/* Form Dialog */}

@@ -14,6 +14,7 @@ import {
   Badge,
   Avatar,
   Chip,
+  Button,
 } from '@mui/material';
 import {
   Dashboard as DashboardIcon,
@@ -35,8 +36,10 @@ import {
 
 // Import BRidge modules
 import BRidgeCustomerManagement from './BRidgeCustomerManagement';
-import BRidgeInventoryManagement from './BRidgeInventoryManagement';
+import BRidgeVendorManagement from './BRidgeVendorManagement';
 import WarehouseManagement from './WarehouseManagement';
+import BRidgeInventoryManagement from './BRidgeInventoryManagement';
+import BRidgeOrderManagement from './BRidgeOrderManagement';
 import BRidgeAccountingLedger from './BRidgeAccountingLedger';
 import BRidgeKepabeanan from './BRidgeKepabeanan';
 import BridgeHeader from './BridgeHeader';
@@ -45,6 +48,48 @@ import BridgeStatCard from './BridgeStatCard';
 // Data services
 import dataSyncService from '../services/dataSync';
 import notificationService from '../services/notificationService';
+
+// Simple Error Boundary for Vendor/Shipper Component
+class VendorErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { hasError: true, error };
+  }
+
+  componentDidCatch(error, errorInfo) {
+    console.error('Vendor/Shipper Error:', error, errorInfo);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <Alert severity="error" sx={{ m: 2 }}>
+            <Typography variant="h6">Vendor/Shipper Error</Typography>
+            <Typography variant="body2">
+              There was an error loading the Vendor/Shipper component.
+            </Typography>
+          <Typography variant="caption" sx={{ mt: 1, display: 'block' }}>
+            Error: {this.state.error?.message}
+          </Typography>
+          <Button 
+            variant="outlined" 
+            size="small" 
+            onClick={() => window.location.reload()}
+            sx={{ mt: 1 }}
+          >
+            Reload Page
+          </Button>
+        </Alert>
+      );
+    }
+
+    return this.props.children;
+  }
+}
 
 // Main B-ridge Dashboard Component
 const BRidgeDashboard = ({ onNavigateToTab }) => {
@@ -158,9 +203,26 @@ const BRidge = () => {
   const [activeTab, setActiveTab] = useState(0);
   const [notification, setNotification] = useState({ open: false, message: '', severity: 'info' });
 
+  // Debug logging
+  console.log('BRidge component rendering, activeTab:', activeTab);
+  console.log('BRidge component fully loaded');
+
   const handleTabChange = (event, newValue) => {
+    console.log('Tab changing from', activeTab, 'to', newValue);
     setActiveTab(newValue);
   };
+
+  // Test function to verify component is working
+  const testVendorTab = () => {
+    console.log('Setting activeTab to 1 (Vendor/Shipper)');
+    setActiveTab(1);
+  };
+
+  // Force vendor tab for debugging
+  React.useEffect(() => {
+    console.log('BRidge useEffect triggered, setting vendor tab');
+    setActiveTab(1);
+  }, []);
 
   const handleNavigateToTab = (tabIndex) => {
     setActiveTab(tabIndex);
@@ -171,11 +233,12 @@ const BRidge = () => {
   };
 
   const tabLabels = [
-    { label: 'Customer Management', icon: <PeopleIcon /> },
-    { label: 'Warehouse Management', icon: <ShippingIcon /> },
-    { label: 'Inventory Management', icon: <InventoryIcon /> },
-    { label: 'Accounting', icon: <AccountIcon /> },
-    { label: 'Kepabeanan', icon: <SecurityIcon /> }
+    { label: 'Customer', icon: <PeopleIcon /> },
+    { label: 'Vendor/Shipper', icon: <BusinessIcon /> },
+    { label: 'Warehouse', icon: <StoreIcon /> },
+    { label: 'Inventory', icon: <InventoryIcon /> },
+    { label: 'Order Management', icon: <AssignmentIcon /> },
+    { label: 'Finance', icon: <FinanceIcon /> }
   ];
 
   return (
@@ -185,6 +248,9 @@ const BRidge = () => {
           B-ridge Integrated Platform
         </Typography>
         <Box display="flex" gap={1}>
+          <Button variant="outlined" onClick={testVendorTab} color="secondary">
+            Test Vendor Tab
+          </Button>
           <Tooltip title="Notifications">
             <IconButton color="secondary">
               <Badge badgeContent={3} color="error">
@@ -226,10 +292,15 @@ const BRidge = () => {
 
       <Box sx={{ minHeight: '600px' }}>
         {activeTab === 0 && <BRidgeCustomerManagement onNotification={handleNotification} />}
-        {activeTab === 1 && <WarehouseManagement />}
-        {activeTab === 2 && <BRidgeInventoryManagement onNotification={handleNotification} />}
-        {activeTab === 3 && <BRidgeAccountingLedger onNotification={handleNotification} />}
-        {activeTab === 4 && <BRidgeKepabeanan onNotification={handleNotification} />}
+        {activeTab === 1 && (
+          <VendorErrorBoundary>
+            <BRidgeVendorManagement onNotification={handleNotification} />
+          </VendorErrorBoundary>
+        )}
+        {activeTab === 2 && <WarehouseManagement />}
+        {activeTab === 3 && <BRidgeInventoryManagement onNotification={handleNotification} />}
+        {activeTab === 4 && <BRidgeOrderManagement onNotification={handleNotification} />}
+        {activeTab === 5 && <BRidgeAccountingLedger onNotification={handleNotification} />}
       </Box>
     </Box>
   );

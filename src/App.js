@@ -94,6 +94,8 @@ import {
   ListItemText,
   useMediaQuery,
   useTheme,
+  Alert,
+  SvgIcon,
 } from '@mui/material';
 import {
     Menu as MenuIcon,
@@ -146,9 +148,12 @@ import BRidgeDashboard from './components/BRidgeDashboard';
 import BLINKDashboard from './components/BLINKDashboard';
 import BIGDashboard from './components/BIGDashboard';
 import BRidgeCustomerManagement from './components/BRidgeCustomerManagement';
+import BRidgeVendorManagement from './components/BRidgeVendorManagement';
 import BRidgeInventoryManagement from './components/BRidgeInventoryManagement';
+import BRidgeOrderManagement from './components/BRidgeOrderManagement';
 import BRidgeAccountingLedger from './components/BRidgeAccountingLedger';
 import CustomsPortalMenuDemo from './components/CustomsPortalMenuDemo';
+import VendorTestPage from './components/VendorTestPage';
 
 import BRidgeCustomsPortal from './components/BRidgeCustomsPortal';
 import BRidgeKepabeanan from './components/BRidgeKepabeanan';
@@ -165,6 +170,36 @@ import SalesOrderManagementApproval from './components/SalesOrderManagement-Appr
 
 // Import OperationalCost component (defined in Quotation.js)
 
+// Custom Customs Icon Component
+const CustomsIcon = (props) => (
+  <SvgIcon {...props} viewBox="0 0 100 100">
+    <g fill="currentColor">
+      {/* Officer's hat */}
+      <ellipse cx="50" cy="28" rx="14" ry="10"/>
+      <path d="M 35 28 Q 35 20 50 15 Q 65 20 65 28 Z" fill="currentColor"/>
+      
+      {/* Shoulder insignia */}
+      <rect x="30" y="30" width="4" height="12" fill="currentColor"/>
+      <rect x="66" y="30" width="4" height="12" fill="currentColor"/>
+      
+      {/* Body/Uniform */}
+      <ellipse cx="50" cy="50" rx="16" ry="20"/>
+      <path d="M 34 50 L 28 70 L 72 70 L 66 50 Z" fill="currentColor"/>
+      
+      {/* Clipboard */}
+      <rect x="60" y="35" width="18" height="24" rx="2" ry="2" fill="currentColor" opacity="0.8"/>
+      <rect x="62" y="37" width="14" height="4" fill="white" opacity="0.6"/>
+      <rect x="62" y="43" width="14" height="2" fill="white" opacity="0.6"/>
+      <rect x="62" y="46" width="14" height="2" fill="white" opacity="0.6"/>
+      <rect x="62" y="49" width="14" height="2" fill="white" opacity="0.6"/>
+      <rect x="62" y="52" width="14" height="2" fill="white" opacity="0.6"/>
+      
+      {/* Checkmark on clipboard */}
+      <path d="M 70 39 L 72 41 L 75 37" stroke="white" strokeWidth="1.5" fill="none" opacity="0.8"/>
+    </g>
+  </SvgIcon>
+);
+
 const drawerWidth = 280;
 
 const menuItems = [
@@ -173,13 +208,7 @@ const menuItems = [
 
   // BRiDGE - Warehouse Management Suite (FREIGHT FORWARDING CORE MODULE)
   { text: 'BridGe - Warehouse Management', icon: <InventoryIcon />, path: '/bridge', category: 'bridge', isParent: true },
-  { text: 'Customer Management', icon: <PeopleIcon />, path: '/bridge/customer', category: 'bridge' },
-  // Unified Inventory/Warehouse entry -> single source of navigation
-  { text: 'Inventory Management', icon: <InventoryIcon />, path: '/bridge/inventory', category: 'bridge' },
-  { text: 'Quotation Management', icon: <MoneyIcon />, path: '/bridge/quotation', category: 'bridge' },
-  { text: 'Sales Order Management', icon: <AssignmentIcon />, path: '/bridge/enhanced-sales-order', category: 'bridge' },
-  { text: 'Accounting Ledger', icon: <AccountBalanceIcon />, path: '/bridge/accounting', category: 'bridge' },
-  { text: 'Kepabeanan', icon: <WarningIcon />, path: '/bridge/kepabeanan', category: 'bridge' },
+  { text: 'Pabean', icon: <CustomsIcon />, path: '/bridge/kepabeanan', category: 'bridge' },
 
   // BLiNK - Freight & Forwarder (OPERATIONS MODULE)
   { text: 'BlinK - Freight & Forward Management', icon: <TrendingUpIcon />, path: '/blink', category: 'blink', isParent: true },
@@ -264,8 +293,96 @@ function App() {
           const prevCategory = index > 0 ? menuItems[index - 1].category : null;
           const showDivider = prevCategory && prevCategory !== item.category && !item.isHeader;
 
+          // Special handling for Warehouse menu (show Inventory as submenu)
+          if (item.text === 'BridGe - Warehouse Management' && item.category === 'bridge') {
+            const isExpandedWarehouse = expandedMenus['warehouse'];
+            const warehouseSubmenus = [
+              { label: 'Customer', path: '/bridge/customer', icon: <PeopleIcon /> },
+              { label: 'Vendor/Shipper', path: '/bridge/vendor', icon: <BusinessIcon /> },
+              { label: 'Warehouse', path: '/bridge/warehouse', icon: <StorageIcon /> },
+              { label: 'Inventory', path: '/bridge/inventory', icon: <InventoryIcon /> },
+              { label: 'Order Management', path: '/bridge/order-management', icon: <AssignmentIcon /> },
+              { label: 'Finance', path: '/bridge/accounting', icon: <AccountBalanceIcon /> },
+            ];
+
+            return (
+              <React.Fragment key={item.text}>
+                {showDivider && <Divider sx={{ my: 1, backgroundColor: 'rgba(255, 255, 255, 0.3)' }} />}
+
+                {/* Warehouse Parent Menu - Collapsible */}
+                <ListItem disablePadding>
+                  <ListItemButton
+                    onClick={() => handleSubmenuToggle('warehouse')}
+                    sx={{
+                      py: 2,
+                      px: 2,
+                      backgroundColor: 'rgba(63, 81, 181, 0.1)',
+                      '&:hover': {
+                        backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                      },
+                    }}
+                  >
+                    <ListItemIcon sx={{ color: 'white', minWidth: 40 }}>
+                      {item.icon}
+                    </ListItemIcon>
+                    <ListItemText
+                      primary={item.text}
+                      sx={{
+                        '& .MuiTypography-root': {
+                          fontWeight: 'bold',
+                          fontSize: '1.0rem',
+                          color: 'white',
+                          lineHeight: 1.3
+                        }
+                      }}
+                    />
+                    {isExpandedWarehouse ? <ExpandLessIcon sx={{ color: 'white' }} /> : <ExpandMoreIcon sx={{ color: 'white' }} />}
+                  </ListItemButton>
+                </ListItem>
+
+                {/* Warehouse Submenu Items */}
+                {isExpandedWarehouse && warehouseSubmenus.map((submenu) => (
+                  <ListItem key={submenu.path} disablePadding>
+                    <ListItemButton
+                      selected={location.pathname === submenu.path}
+                      onClick={() => handleMenuClick(submenu.path)}
+                      sx={{
+                        pl: 6,
+                        py: 1.2,
+                        borderLeft: location.pathname === submenu.path ? '3px solid #fff' : '3px solid transparent',
+                        '&.Mui-selected': {
+                          backgroundColor: 'rgba(255, 255, 255, 0.2)',
+                          '&:hover': {
+                            backgroundColor: 'rgba(255, 255, 255, 0.3)',
+                          },
+                        },
+                        '&:hover': {
+                          backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                        },
+                      }}
+                    >
+                      <ListItemIcon sx={{ color: 'white', minWidth: 40 }}>
+                        {submenu.icon}
+                      </ListItemIcon>
+                      <ListItemText
+                        primary={submenu.label}
+                        sx={{
+                          '& .MuiTypography-root': {
+                            fontSize: '0.85rem',
+                            fontWeight: 'normal',
+                            color: 'white'
+                          }
+                        }}
+                      />
+                    </ListItemButton>
+                  </ListItem>
+                ))}
+              </React.Fragment>
+            );
+          }
+
           // Special handling for Kepabeanan menu
-          if (item.text === 'Kepabeanan' && item.category === 'bridge') {
+          if (item.text === 'Pabean' && item.category === 'bridge') {
             const isExpanded = expandedMenus['kepabeanan'];
             const kepabeananSubmenus = [
               { label: 'Laporan Pemasukan Barang', path: '/bridge/kepabeanan/inbound', icon: <DescriptionIcon /> },
@@ -514,15 +631,18 @@ function App() {
            <Route path="/blink/accounting" element={<BRidgeAccountingLedger />} />
            
            {/* BRiDGE Module Routes */}
-           <Route path="/bridge" element={<BRidgeDashboard />} />
+           <Route path="/bridge" element={<BRidge />} />
            <Route path="/bridge/customer" element={<BRidgeCustomerManagement />} />
-           {/* Redirect old warehouse path to unified inventory management */}
-           <Route path="/bridge/warehouse" element={<Navigate to="/bridge/inventory" replace />} />
+           <Route path="/bridge/vendor" element={<BRidgeVendorManagement />} />
+           <Route path="/bridge/warehouse" element={<WarehouseManagement />} />
            <Route path="/bridge/inventory" element={<BRidgeInventoryManagement />} />
-           <Route path="/bridge/quotation" element={<BRidgeQuotationEvent />} />
-           <Route path="/bridge/quotation-approval" element={<QuotationApproval />} />
-           <Route path="/bridge/sales-order" element={<SalesOrderManagementApproval />} />
-           <Route path="/bridge/enhanced-sales-order" element={<SalesOrderManagementApproval />} />
+           <Route path="/bridge/order-management" element={<BRidgeOrderManagement />} />
+           {/* Redirect old individual order management paths to consolidated Order Management */}
+           <Route path="/bridge/quotation" element={<Navigate to="/bridge/order-management" replace />} />
+           <Route path="/bridge/quotation-approval" element={<Navigate to="/bridge/order-management" replace />} />
+           <Route path="/bridge/sales-order" element={<Navigate to="/bridge/order-management" replace />} />
+           <Route path="/bridge/enhanced-sales-order" element={<Navigate to="/bridge/order-management" replace />} />
+           <Route path="/bridge/invoice" element={<Navigate to="/bridge/order-management" replace />} />
            <Route path="/bridge/customs-menu-demo" element={<CustomsPortalMenuDemo />} />
 
            <Route path="/bridge/accounting" element={<BRidgeAccountingLedger />} />
@@ -546,6 +666,9 @@ function App() {
            {/* Reports */}
            <Route path="/financial-reports" element={<FinanceReporting />} />
            <Route path="/analytics" element={<Analytics />} />
+           
+           {/* Vendor Management Test Route */}
+           <Route path="/vendor-test" element={<VendorTestPage />} />
          </Routes>
       </Box>
    </Box>

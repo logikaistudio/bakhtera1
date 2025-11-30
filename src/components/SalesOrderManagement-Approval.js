@@ -56,13 +56,13 @@ const SalesOrderManagementApproval = () => {
 
   const fetchSalesOrders = async () => {
     try {
-      const response = await fetch(`${API_BASE}/api/sales-orders`);
-      if (response.ok) {
-        const data = await response.json();
-        setSalesOrders(Array.isArray(data) ? data : []);
-      }
+      // Primary: Load from localStorage
+      const storedOrders = JSON.parse(localStorage.getItem('bridge_sales_orders') || '[]');
+      setSalesOrders(storedOrders);
+      console.info('[SalesOrderManagement] Loaded sales orders from localStorage:', storedOrders.length);
     } catch (error) {
       console.error('Error fetching sales orders:', error);
+      setSalesOrders([]);
     }
   };
 
@@ -119,36 +119,103 @@ const SalesOrderManagementApproval = () => {
 
     setLoading(true);
     try {
-      const salesOrder = {
-        quotationId: quotation.id,
-        quotationNumber: quotation.quotationNumber,
-        customerName: quotation.customerName,
-        customerEmail: quotation.customerEmail,
-        customerPhone: quotation.customerPhone,
-        items: quotation.items,
-        subtotal: quotation.subtotal,
-        tax: quotation.tax,
-        total: quotation.total,
-        deliveryDate: quotation.deliveryDate,
-        status: 'pending_confirmation',
+      // Extract customer information from quotation
+      const customerData = {
+        id: quotation.customer?.id || `C-${Date.now()}`,
+        name: quotation.customer?.name || quotation.customerName,
+        company: quotation.customer?.company || '',
+        email: quotation.customer?.email || quotation.customerEmail,
+        phone: quotation.customer?.phone || quotation.customerPhone,
+        address: quotation.customer?.address || '',
       };
 
-      const response = await fetch(`${API_BASE}/api/sales-orders`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(salesOrder),
-      });
+      // Extract items from quotation
+      const itemsData = quotation.items?.map(item => ({
+        sku: item.sku || item.itemName,
+        description: item.description || item.itemName,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+        total: item.total,
+      })) || [];
 
-      if (response.ok) {
-        const newSO = await response.json();
-        setSuccessMessage(`Sales Order ${newSO.id} created from quotation`);
-        fetchSalesOrders();
-        fetchApprovedQuotations();
-        setTimeout(() => setSuccessMessage(''), 3000);
-      }
+      const salesOrder = {
+        id: `SO-${Date.now()}`,
+        quotationId: quotation.id,
+        quotationNumber: quotation.quotationNumber,
+        customerName: customerData.name,
+        customerEmail: customerData.email,
+        customerPhone: customerData.phone,
+        customer: customerData,
+        items: itemsData,
+        subtotal: quotation.costs?.subtotalBeforeTax || quotation.subtotal || 0,
+        tax: quotation.costs?.taxAmount || quotation.tax || 0,
+        total: quotation.costs?.total || quotation.total || 0,
+        deliveryDate: quotation.event?.startDate || new Date().toISOString().split('T')[0],
+        status: 'pending_confirmation',
+        createdAt: new Date().toISOString(),
+      };
+
+      // Store in localStorage for now (simulating API)
+      const storedOrders = JSON.parse(localStorage.getItem('bridgeSalesOrders') || '[]');
+      storedOrders.push(salesOrder);
+      localStorage.setItem('bridgeSalesOrders', JSON.stringify(storedOrders));
+
+      setSuccessMessage(`Sales Order ${salesOrder.id} created from quotation`);
+      fetchSalesOrders();
+      fetchApprovedQuotations();
+      setTimeout(() => setSuccessMessage(''), 3000);
     } catch (error) {
       console.error('Error converting quotation:', error);
       setErrorMessage('Failed to convert quotation to sales order');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleConvertToInvoice = async (salesOrder) => {
+    if (!salesOrder) return;
+
+    setLoading(true);
+    try {
+      const invoiceData = {
+        salesOrderId: salesOrder.id,
+        quotationId: salesOrder.quotationId,
+        invoiceNumber: `INV-${Date.now()}`,
+        invoiceDate: new Date().toISOString().split('T')[0],
+        dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+        customer: salesOrder.customer || {
+          name: salesOrder.customerName,
+          email: salesOrder.customerEmail,
+          phone: salesOrder.customerPhone,
+        },
+        items: salesOrder.items.map(item => ({
+          description: item.description,
+          quantity: item.quantity,
+          unitPrice: item.unitPrice,
+          total: item.total,
+        })),
+        subtotal: salesOrder.subtotal,
+        taxPercent: 11,
+        taxAmount: Math.round(salesOrder.subtotal * 0.11),
+        total: salesOrder.total,
+        notes: `Invoice for Sales Order ${salesOrder.id}`,
+        status: 'draft'
+      };
+
+      // Store invoice in localStorage
+      const storedInvoices = JSON.parse(localStorage.getItem('bridgeInvoices') || '[]');
+      storedInvoices.push({
+        id: `INV-${Date.now()}`,
+        ...invoiceData,
+        createdAt: new Date().toISOString(),
+      });
+      localStorage.setItem('bridgeInvoices', JSON.stringify(storedInvoices));
+
+      setSuccessMessage(`Invoice created from sales order ${salesOrder.id}`);
+      setTimeout(() => setSuccessMessage(''), 3000);
+    } catch (error) {
+      console.error('Error converting to invoice:', error);
+      setErrorMessage('Failed to create invoice from sales order');
     } finally {
       setLoading(false);
     }
@@ -277,6 +344,17 @@ const SalesOrderManagementApproval = () => {
                         onClick={() => handleConfirmClick(so)}
                       >
                         <ConfirmIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+                  )}
+                  {so.status === 'confirmed' && (
+                    <Tooltip title="Create Invoice">
+                      <IconButton
+                        size="small"
+                        color="primary"
+                        onClick={() => handleConvertToInvoice(so)}
+                      >
+                        <ConvertIcon fontSize="small" />
                       </IconButton>
                     </Tooltip>
                   )}

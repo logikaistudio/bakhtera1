@@ -66,8 +66,9 @@ import 'jspdf-autotable';
 import * as XLSX from 'xlsx';
 import dataSyncService from '../services/dataSync';
 import notificationService from '../services/notificationService';
-import BridgeHeader from './BridgeHeader';
+import customerService from '../services/customerService';
 import BridgeStatCard from './BridgeStatCard';
+import { BRIDGE_COLORS, BRIDGE_STYLES, BRIDGE_TYPOGRAPHY } from '../styles/bridgeStyles';
 
 const BRidgeCustomerManagement = ({ onNotification }) => {
   const [customers, setCustomers] = useState([]);
@@ -147,6 +148,21 @@ const BRidgeCustomerManagement = ({ onNotification }) => {
   const loadCustomers = async () => {
     setLoading(true);
     try {
+      // Try to fetch from API first
+      try {
+        const apiCustomers = await customerService.fetchCustomers();
+        if (apiCustomers && apiCustomers.length > 0) {
+          console.info('✓ BRIDGE Customer: Loaded %d customers from API', apiCustomers.length);
+          setCustomers(apiCustomers);
+          dataSyncService.setCustomerData(apiCustomers);
+          setLoading(false);
+          return;
+        }
+      } catch (apiError) {
+        console.warn('⚠️  API not available, falling back to localStorage:', apiError.message);
+      }
+      
+      // Fallback to localStorage
       const data = dataSyncService.getCustomerData();
       if (data && data.length > 0) {
         console.info('✓ BRIDGE Customer: Loaded %d customers from localStorage', data.length);
@@ -461,6 +477,7 @@ const BRidgeCustomerManagement = ({ onNotification }) => {
 
   const handleSave = async () => {
     try {
+      setLoading(true);
       const isEditing = !!selectedCustomer;
       const customerData = {
         ...formData,
@@ -470,22 +487,52 @@ const BRidgeCustomerManagement = ({ onNotification }) => {
         updatedAt: new Date().toISOString()
       };
 
-      if (isEditing) {
-        const updatedCustomers = customers.map(c => c.id === selectedCustomer.id ? customerData : c);
-        setCustomers(updatedCustomers);
-        dataSyncService.setCustomerData(updatedCustomers);
-        onNotification?.('Customer updated successfully', 'success');
-      } else {
-        const newCustomers = [...customers, customerData];
-        setCustomers(newCustomers);
-        dataSyncService.setCustomerData(newCustomers);
-        onNotification?.('Customer created successfully', 'success');
+      // Save to localStorage and state regardless of API success
+      try {
+        if (isEditing) {
+          // Try to update via API
+          try {
+            await customerService.updateCustomer(selectedCustomer.id, customerData);
+            console.log('✅ Customer updated via API');
+          } catch (apiError) {
+            console.warn('⚠️  API update failed, using localStorage fallback:', apiError.message);
+          }
+          
+          const updatedCustomers = customers.map(c => c.id === selectedCustomer.id ? customerData : c);
+          setCustomers(updatedCustomers);
+          dataSyncService.setCustomerData(updatedCustomers);
+          localStorage.setItem('bridgeCustomers', JSON.stringify(updatedCustomers));
+          onNotification?.('Customer updated successfully', 'success');
+        } else {
+          // Try to create via API
+          try {
+            const createdCustomer = await customerService.createCustomer(customerData);
+            console.log('✅ Customer created via API');
+            // Use the API response if it has an ID
+            if (createdCustomer && createdCustomer.id) {
+              customerData.id = createdCustomer.id;
+            }
+          } catch (apiError) {
+            console.warn('⚠️  API creation failed, using localStorage fallback:', apiError.message);
+          }
+          
+          const newCustomers = [...customers, customerData];
+          setCustomers(newCustomers);
+          dataSyncService.setCustomerData(newCustomers);
+          localStorage.setItem('bridgeCustomers', JSON.stringify(newCustomers));
+          onNotification?.('Customer created successfully', 'success');
+        }
+      } catch (localError) {
+        console.error('Error saving to localStorage:', localError);
+        onNotification?.('Error saving customer', 'error');
       }
 
       handleCloseDialog();
     } catch (error) {
       console.error('Error saving customer:', error);
       onNotification?.('Error saving customer', 'error');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -556,6 +603,16 @@ const BRidgeCustomerManagement = ({ onNotification }) => {
     if (!customerToDelete) return;
     
     try {
+      setLoading(true);
+      
+      // Try to delete via API
+      try {
+        await customerService.deleteCustomer(customerToDelete.id);
+        console.log('✅ Customer deleted via API');
+      } catch (apiError) {
+        console.warn('⚠️  API delete failed, falling back to localStorage:', apiError.message);
+      }
+      
       const updatedCustomers = customers.filter(c => c.id !== customerToDelete.id);
       setCustomers(updatedCustomers);
       dataSyncService.setCustomerData(updatedCustomers);
@@ -564,6 +621,7 @@ const BRidgeCustomerManagement = ({ onNotification }) => {
       console.error('Error deleting customer:', error);
       onNotification?.('Error deleting customer', 'error');
     } finally {
+      setLoading(false);
       setConfirmDeleteOpen(false);
       setCustomerToDelete(null);
     }
@@ -682,7 +740,7 @@ const BRidgeCustomerManagement = ({ onNotification }) => {
       doc.setFont('helvetica', 'bold');
       doc.text('PT. BAKHTERA 6 MGN', 105, 20, { align: 'center' });
       doc.setFontSize(16);
-      doc.text('Customer Management Report', 105, 35, { align: 'center' });
+      doc.text('Customer Report', 105, 35, { align: 'center' });
       
       // Date
       doc.setFontSize(10);
@@ -744,7 +802,7 @@ const BRidgeCustomerManagement = ({ onNotification }) => {
       // Summary data
       const summaryData = [
         ['PT. BAKHTERA 6 MGN'],
-        ['Customer Management Report'],
+        ['Customer Report'],
         [`Generated: ${new Date().toLocaleDateString('id-ID')}`],
         [''],
         ['Summary Statistics'],
@@ -801,30 +859,34 @@ const BRidgeCustomerManagement = ({ onNotification }) => {
 
   return (
     <Box>
-      <BridgeHeader
-        title="Customer Management"
-        subtitle="Comprehensive customer database for freight forwarding operations"
-        actions={(
-          <Box display="flex" gap={1}>
-            <Button variant="outlined" startIcon={<PdfIcon />} onClick={exportToPDF}>
-              Export PDF
-            </Button>
-            <Button variant="outlined" startIcon={<ExcelIcon />} onClick={exportToExcel}>
-              Export Excel
-            </Button>
-            <Button
-              variant="contained"
-              startIcon={<AddIcon />}
-              onClick={() => setDialogOpen(true)}
-            >
-              Add Customer
-            </Button>
-          </Box>
-        )}
-      />
+      <Box sx={{ mb: 3, pb: 2, borderBottom: '2px solid #1976d2' }}>
+        <Typography variant="h5" sx={{ fontWeight: '700', color: '#1976d2', mb: 0.5, fontSize: '1.5rem', fontFamily: 'Roboto, sans-serif' }}>
+          Customer Management
+        </Typography>
+        <Typography variant="body2" sx={{ color: 'text.secondary', fontFamily: 'Roboto, sans-serif' }}>
+          Comprehensive customer database for freight forwarding operations
+        </Typography>
+        <Box display="flex" gap={1} sx={{ mt: 2 }}>
+          <Button variant="outlined" startIcon={<PdfIcon />} onClick={exportToPDF} size="small">
+            Export PDF
+          </Button>
+          <Button variant="outlined" startIcon={<ExcelIcon />} onClick={exportToExcel} size="small">
+            Export Excel
+          </Button>
+          <Button
+            variant="contained"
+            startIcon={<AddIcon />}
+            onClick={() => setDialogOpen(true)}
+            size="small"
+            sx={{ backgroundColor: '#1976d2' }}
+          >
+            Add Customer
+          </Button>
+        </Box>
+      </Box>
 
       <Alert severity="info" sx={{ mb: 3 }}>
-        <strong>Customer Management:</strong> Comprehensive customer database for freight forwarding operations including 
+        <strong>Customer:</strong> Comprehensive customer database for freight forwarding operations including 
         credit management, service preferences, and compliance tracking.
       </Alert>
 
@@ -877,7 +939,7 @@ const BRidgeCustomerManagement = ({ onNotification }) => {
 
       <Grid container spacing={3} sx={{ mb: 3 }}>
         <Grid item xs={12} md={4}>
-          <BridgeStatCard title="Total Customers" value={customers.length} gradient="linear-gradient(135deg, #667eea 0%, #764ba2 100%)" />
+          <BridgeStatCard title="Total Customers" value={customers.length} gradient="linear-gradient(135deg, #1976d2 0%, #42a5f5 100%)" />
         </Grid>
         <Grid item xs={12} md={4}>
           <BridgeStatCard title="Active Customers" value={customers.filter(c => c.status === 'Active').length} gradient="linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)" />
@@ -888,22 +950,22 @@ const BRidgeCustomerManagement = ({ onNotification }) => {
       </Grid>
 
       {/* Customer Table */}
-      <Paper>
+      <Paper sx={{ mb: 3, boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}>
         <TableContainer>
-          <Table>
+          <Table size="small">
             <TableHead>
-              <TableRow>
-                <TableCell>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 'bold' }}>Customer Info</Typography>
+              <TableRow sx={{ backgroundColor: '#1976d2' }}>
+                <TableCell sx={{ color: 'white', fontWeight: 'bold', fontSize: '0.85rem', fontFamily: 'Roboto, sans-serif' }}>
+                  Customer Info
                 </TableCell>
-                <TableCell>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 'bold' }}>Contact & Location</Typography>
+                <TableCell sx={{ color: 'white', fontWeight: 'bold', fontSize: '0.85rem', fontFamily: 'Roboto, sans-serif' }}>
+                  Contact & Location
                 </TableCell>
-                <TableCell>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 'bold' }}>Business & Services</Typography>
+                <TableCell sx={{ color: 'white', fontWeight: 'bold', fontSize: '0.85rem', fontFamily: 'Roboto, sans-serif' }}>
+                  Business & Services
                 </TableCell>
-                <TableCell align="right">
-                  <Typography variant="subtitle2" sx={{ fontWeight: 'bold' }}>Actions</Typography>
+                <TableCell align="right" sx={{ color: 'white', fontWeight: 'bold', fontSize: '0.85rem', fontFamily: 'Roboto, sans-serif' }}>
+                  Actions
                 </TableCell>
               </TableRow>
             </TableHead>
@@ -911,7 +973,7 @@ const BRidgeCustomerManagement = ({ onNotification }) => {
               <TableBody>
                 <TableRow>
                   <TableCell colSpan={4} align="center" sx={{ py: 4 }}>
-                    <Typography variant="body2" color="textSecondary">
+                    <Typography variant="body2" color="textSecondary" sx={{ fontFamily: 'Roboto, sans-serif' }}>
                       No customers found. Click "Add Customer" to create one.
                     </Typography>
                   </TableCell>
@@ -921,7 +983,7 @@ const BRidgeCustomerManagement = ({ onNotification }) => {
               <TableBody>
                 <TableRow>
                   <TableCell colSpan={4} align="center" sx={{ py: 4 }}>
-                    <Typography variant="body2" color="textSecondary">
+                    <Typography variant="body2" color="textSecondary" sx={{ fontFamily: 'Roboto, sans-serif' }}>
                       No customers match your filters.
                     </Typography>
                   </TableCell>
@@ -931,13 +993,13 @@ const BRidgeCustomerManagement = ({ onNotification }) => {
               <TableBody>
                 {filteredCustomers.map((customer) => (
                   <TableRow key={customer.id} hover>
-                  <TableCell>
+                  <TableCell sx={{ py: 1 }}>
                     <Box>
-                      <Typography variant="subtitle2" fontWeight="bold">{customer.companyName}</Typography>
-                      <Typography variant="caption" color="textSecondary">
+                      <Typography variant="body2" fontWeight="bold" sx={{ fontFamily: 'Roboto, sans-serif' }}>{customer.companyName}</Typography>
+                      <Typography variant="caption" color="textSecondary" sx={{ fontFamily: 'Roboto, sans-serif' }}>
                         {customer.customerId}
                       </Typography>
-                      <Typography variant="caption" display="block" color="textSecondary">
+                      <Typography variant="caption" display="block" color="textSecondary" sx={{ fontFamily: 'Roboto, sans-serif' }}>
                         {customer.contactPerson}
                       </Typography>
                       <Box display="flex" gap={0.5} mt={0.5}>
@@ -946,46 +1008,46 @@ const BRidgeCustomerManagement = ({ onNotification }) => {
                             label="Preferred"
                             color="primary"
                             size="small"
-                            sx={{ height: 18 }}
+                            sx={{ height: 18, fontSize: '0.70rem' }}
                           />
                         )}
                         <Chip
                           label={customer.status}
                           color={getStatusColor(customer.status)}
                           size="small"
-                          sx={{ height: 18 }}
+                          sx={{ height: 18, fontSize: '0.70rem' }}
                         />
                       </Box>
                     </Box>
                   </TableCell>
-                  <TableCell>
+                  <TableCell sx={{ py: 1 }}>
                     <Box display="flex" flexDirection="column" gap={0.25}>
-                      <Typography variant="caption">
-                        <EmailIcon sx={{ mr: 0.5 }} />
+                      <Typography variant="caption" sx={{ fontFamily: 'Roboto, sans-serif' }}>
+                        <EmailIcon sx={{ mr: 0.5, width: 14, height: 14 }} />
                         {customer.email}
                       </Typography>
-                      <Typography variant="caption">
-                        <PhoneIcon sx={{ mr: 0.5 }} />
+                      <Typography variant="caption" sx={{ fontFamily: 'Roboto, sans-serif' }}>
+                        <PhoneIcon sx={{ mr: 0.5, width: 14, height: 14 }} />
                         {customer.phone} / {customer.mobile}
                       </Typography>
-                      <Typography variant="caption">
-                        <LocationIcon sx={{ mr: 0.5 }} />
+                      <Typography variant="caption" sx={{ fontFamily: 'Roboto, sans-serif' }}>
+                        <LocationIcon sx={{ mr: 0.5, width: 14, height: 14 }} />
                         {customer.city}, {customer.country}
                       </Typography>
                     </Box>
                   </TableCell>
-                  <TableCell>
+                  <TableCell sx={{ py: 1 }}>
                     <Box>
-                      <Typography variant="body2">{customer.industry}</Typography>
-                      <Typography variant="caption" color="textSecondary">
+                      <Typography variant="body2" sx={{ fontFamily: 'Roboto, sans-serif', fontWeight: '500' }}>{customer.industry}</Typography>
+                      <Typography variant="caption" color="textSecondary" sx={{ fontFamily: 'Roboto, sans-serif' }}>
                         {customer.businessType}
                       </Typography>
                       <Box display="flex" flexWrap="wrap" gap={0.25} mt={0.5}>
                         {customer.preferredServices?.slice(0, 3).map((service, index) => (
-                          <Chip key={index} label={service} size="small" sx={{ height: 20 }} />
+                          <Chip key={index} label={service} size="small" sx={{ height: 20, fontSize: '0.65rem' }} />
                         ))}
                         {customer.preferredServices?.length > 3 && (
-                          <Typography variant="caption" color="textSecondary">
+                          <Typography variant="caption" color="textSecondary" sx={{ fontFamily: 'Roboto, sans-serif' }}>
                             +{customer.preferredServices.length - 3}
                           </Typography>
                         )}
@@ -1027,7 +1089,7 @@ const BRidgeCustomerManagement = ({ onNotification }) => {
                     </Box>
                   </TableCell>
                 </TableRow>
-                ))}
+              ))}
               </TableBody>
             )}
           </Table>
@@ -1182,19 +1244,49 @@ const BRidgeCustomerManagement = ({ onNotification }) => {
                 </Typography>
               </Grid>
               <Grid item xs={12} sm={6}>
-                <TextField
+                <Autocomplete
                   fullWidth
-                  label="Industry"
+                  freeSolo
+                  options={['Import/Export', 'Consumer Goods', 'Food & Beverage', 'Technology', 'Fashion & Apparel', 'Manufacturing', 'Retail', 'Automotive', 'Pharmaceutical', 'Other']}
                   value={formData.industry}
-                  onChange={(e) => setFormData({ ...formData, industry: e.target.value })}
+                  onChange={(event, newValue) => {
+                    setFormData({ ...formData, industry: newValue || '' });
+                  }}
+                  onInputChange={(event, inputValue) => {
+                    setFormData({ ...formData, industry: inputValue });
+                  }}
+                  renderInput={(params) => (
+                    <TextField
+                      {...params}
+                      label="Industry"
+                      placeholder="Select or type industry"
+                      helperText="You can select existing or type a new industry"
+                    />
+                  )}
+                  noOptionsText="Type to add new industry"
                 />
               </Grid>
               <Grid item xs={12} sm={6}>
-                <TextField
+                <Autocomplete
                   fullWidth
-                  label="Business Type"
+                  freeSolo
+                  options={['Trading Company', 'Retail Chain', 'Food Distributor', 'Technology Solutions', 'Fashion Retailer', 'Manufacturing Company', 'Wholesaler', 'E-commerce', 'Other']}
                   value={formData.businessType}
-                  onChange={(e) => setFormData({ ...formData, businessType: e.target.value })}
+                  onChange={(event, newValue) => {
+                    setFormData({ ...formData, businessType: newValue || '' });
+                  }}
+                  onInputChange={(event, inputValue) => {
+                    setFormData({ ...formData, businessType: inputValue });
+                  }}
+                  renderInput={(params) => (
+                    <TextField
+                      {...params}
+                      label="Business Type"
+                      placeholder="Select or type business type"
+                      helperText="You can select existing or type a new business type"
+                    />
+                  )}
+                  noOptionsText="Type to add new business type"
                 />
               </Grid>
               <Grid item xs={12} sm={6}>

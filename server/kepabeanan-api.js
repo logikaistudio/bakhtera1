@@ -3,7 +3,7 @@ const cors = require('cors');
 const { v4: uuidv4 } = require('uuid');
 const db = require('./db');
 const app = express();
-const PORT = process.env.PORT || 4000;
+const PORT = process.env.KEPABEANAN_PORT || 5000;
 
 app.use(cors());
 app.use(express.json());
@@ -249,12 +249,80 @@ app.post('/api/kepabeanan/movements', async (req, res) => {
     const data = req.body;
     const id = uuidv4();
     const createdAt = new Date().toISOString();
-    const sql = `INSERT INTO movements (id, doc_type, doc_number, doc_date, receipt_number, receipt_date, sender_name, item_code, item_name, qty, unit, value_amount, value_currency, movement_type, source, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
-    await runQueryRun(sql, [id, data.doc_type, data.doc_number, data.doc_date, data.receipt_number, data.receipt_date, data.sender_name, data.item_code, data.item_name, data.qty, data.unit, data.value_amount, data.value_currency, data.movement_type, data.source, data.note, createdAt]);
-    res.json({ id });
+    
+    // Build dynamic INSERT with all provided fields
+    const fields = [
+      'id', 'doc_type', 'doc_number', 'doc_date', 'receipt_number', 'receipt_date', 
+      'sender_name', 'item_code', 'item_name', 'qty', 'unit', 'value_amount', 
+      'value_currency', 'movement_type', 'source', 'note', 'created_at',
+      // Inventory management fields
+      'no_pengajuan', 'no_peijinan_bea_cukai', 'kode_barang', 'nama_barang',
+      'jumlah_masuk', 'jumlah_keluar', 'jumlah_sisa', 'status_barang',
+      'tanggal_status', 'jam_status', 'pic_status', 'nomor_dokumen_pendukung',
+      'jenis_dokumen_pendukung', 'area', 'row_field', 'rack', 'lokasi',
+      'dimensi', 'berat', 'condition', 'tppb_number', 'hs_code',
+      'country_of_origin', 'fob_value', 'cif_value', 'pemilik', 'notes'
+    ];
+    
+    const values = fields.map(f => {
+      if (f === 'id') return id;
+      if (f === 'created_at') return createdAt;
+      // Map some field names
+      if (f === 'notes') return data.notes || data.description || '';
+      return data[f] || null;
+    });
+    
+    const placeholders = fields.map(() => '?').join(',');
+    const sql = `INSERT INTO movements (${fields.join(',')}) VALUES (${placeholders})`;
+    
+    const result = await runQueryRun(sql, values);
+    console.log(`✅ Movement created: ${id}`);
+    res.json({ id, ok: true });
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: 'Internal server error' });
+    console.error('❌ Create movement error:', err);
+    res.status(500).json({ error: 'Failed to create movement', details: err.message });
+  }
+});
+
+// PUT update movement
+app.put('/api/kepabeanan/movements/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const data = req.body;
+    const updatedAt = new Date().toISOString();
+    
+    // Build dynamic UPDATE with all provided fields
+    const updateFields = [
+      'doc_type', 'doc_number', 'doc_date', 'receipt_number', 'receipt_date',
+      'sender_name', 'item_code', 'item_name', 'qty', 'unit', 'value_amount',
+      'value_currency', 'movement_type', 'source', 'note',
+      // Inventory management fields
+      'no_pengajuan', 'no_peijinan_bea_cukai', 'kode_barang', 'nama_barang',
+      'jumlah_masuk', 'jumlah_keluar', 'jumlah_sisa', 'status_barang',
+      'tanggal_status', 'jam_status', 'pic_status', 'nomor_dokumen_pendukung',
+      'jenis_dokumen_pendukung', 'area', 'row_field', 'rack', 'lokasi',
+      'dimensi', 'berat', 'condition', 'tppb_number', 'hs_code',
+      'country_of_origin', 'fob_value', 'cif_value', 'pemilik', 'notes'
+    ];
+    
+    const setClauses = updateFields.map(f => `${f} = ?`).join(',');
+    const values = updateFields.map(f => {
+      if (f === 'notes') return data.notes || data.description || '';
+      return data[f] !== undefined ? data[f] : null;
+    });
+    
+    const sql = `UPDATE movements SET ${setClauses}, updated_at = ? WHERE id = ?`;
+    values.push(updatedAt, id);
+    
+    const result = await runQueryRun(sql, values);
+    if (result.changes === 0) {
+      return res.status(404).json({ error: 'Movement not found' });
+    }
+    console.log(`✅ Movement updated: ${id}`);
+    res.json({ id, updated: true, ok: true });
+  } catch (err) {
+    console.error('❌ Update movement error:', err);
+    res.status(500).json({ error: 'Failed to update movement', details: err.message });
   }
 });
 

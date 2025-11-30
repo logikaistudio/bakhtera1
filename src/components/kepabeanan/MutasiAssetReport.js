@@ -115,7 +115,7 @@ export default function MutasiAssetReport() {
       }
     >
       <Paper elevation={1} sx={{ p: 2.5, mb: 3, backgroundColor: 'white' }}>
-        <Typography variant="h6" sx={{ mb: 2, fontWeight: 'bold', color: '#667eea' }}>
+        <Typography variant="h6" sx={{ mb: 2, fontWeight: 'bold', color: '#1976d2' }}>
           Filter Data
         </Typography>
         <Grid container spacing={2}>
@@ -177,7 +177,7 @@ export default function MutasiAssetReport() {
       {summary && (
         <Grid container spacing={2} sx={{ mb: 3 }}>
           <Grid item xs={12}>
-            <Card elevation={0} sx={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white' }}>
+            <Card elevation={0} sx={{ background: 'linear-gradient(135deg, #1976d2 0%, #42a5f5 100%)', color: 'white' }}>
               <CardContent>
                 <Typography color="inherit" variant="body2" sx={{ opacity: 0.8 }}>
                   Total Item Mesin & Peralatan
@@ -194,19 +194,19 @@ export default function MutasiAssetReport() {
       <TableContainer component={Paper} elevation={1} sx={{ overflowX: 'auto' }}>
         <Table sx={{ minWidth: 1300 }}>
           <TableHead>
-            <TableRow sx={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white' }}>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea', width: 50, textAlign: 'center' }}>No</TableCell>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea', minWidth: 100 }}>Kode Aset</TableCell>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea', minWidth: 150 }}>Nama Aset</TableCell>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea', width: 80 }}>Satuan</TableCell>
-              <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea', minWidth: 100 }}>Saldo Awal</TableCell>
+            <TableRow sx={{ background: 'linear-gradient(135deg, #1976d2 0%, #42a5f5 100%)', color: 'white' }}>
+              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2', width: 50, textAlign: 'center' }}>No</TableCell>
+              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2', minWidth: 100 }}>Kode Aset</TableCell>
+              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2', minWidth: 150 }}>Nama Aset</TableCell>
+              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2', width: 80 }}>Satuan</TableCell>
+              <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2', minWidth: 100 }}>Saldo Awal</TableCell>
               <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#4caf50', minWidth: 80 }}>Pemasukan</TableCell>
               <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#f44336', minWidth: 80 }}>Pengeluaran</TableCell>
-              <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea', minWidth: 100 }}>Penyesuaian</TableCell>
+              <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2', minWidth: 100 }}>Penyesuaian</TableCell>
               <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#9c27b0', minWidth: 100 }}>Saldo Buku</TableCell>
               <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#9c27b0', minWidth: 100 }}>Stock Opname</TableCell>
-              <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea', minWidth: 80 }}>Selisih</TableCell>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea', minWidth: 120 }}>Keterangan</TableCell>
+              <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2', minWidth: 80 }}>Selisih</TableCell>
+              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2', minWidth: 120 }}>Keterangan</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -225,11 +225,11 @@ export default function MutasiAssetReport() {
                     key={idx}
                     hover
                     sx={{
-                      '&:hover': { backgroundColor: 'rgba(103, 126, 234, 0.04)' },
+                      '&:hover': { backgroundColor: 'rgba(25, 118, 210, 0.04)' },
                       transition: 'all 0.2s ease'
                     }}
                   >
-                    <TableCell sx={{ py: 1.5, textAlign: 'center', fontWeight: 'bold', color: '#667eea' }}>{idx + 1}</TableCell>
+                    <TableCell sx={{ py: 1.5, textAlign: 'center', fontWeight: 'bold', color: '#1976d2' }}>{idx + 1}</TableCell>
                     <TableCell sx={{ py: 1.5, fontWeight: 'bold', fontFamily: 'monospace' }}>{row.item_code || row.asset_code || ''}</TableCell>
                     <TableCell sx={{ py: 1.5 }}>{row.item_name || row.asset_name || ''}</TableCell>
                     <TableCell sx={{ py: 1.5 }}>{row.unit || ''}</TableCell>

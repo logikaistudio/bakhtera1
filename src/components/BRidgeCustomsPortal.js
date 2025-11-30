@@ -660,7 +660,7 @@ const BRidgeCustomsPortal = ({ onNotification }) => {
     <Box>
       <BridgeHeader
         title="Bea Cukai Portal"
-        subtitle="BridGe Warehouse Management - Customs Item Data & Documentation"
+        subtitle="BridGe Warehouse - Customs Item Data & Documentation"
         actions={(
           <Button
             variant="contained"
@@ -679,7 +679,7 @@ const BRidgeCustomsPortal = ({ onNotification }) => {
       {/* Statistics Cards */}
       <Grid container spacing={2} sx={{ mb: 3 }}>
         <Grid item xs={12} sm={6} md={3}>
-          <BridgeStatCard title="Total Items" value={customsItems.length} gradient="linear-gradient(135deg, #667eea 0%, #764ba2 100%)" />
+          <BridgeStatCard title="Total Items" value={customsItems.length} gradient="linear-gradient(135deg, #1976d2 0%, #42a5f5 100%)" />
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
           <BridgeStatCard title="Warehouse Items" value={customsItems.filter(item => item.status === 'warehouse').length} gradient="linear-gradient(135deg, #f093fb 0%, #f5576c 100%)" />
@@ -747,7 +747,7 @@ const BRidgeCustomsPortal = ({ onNotification }) => {
       <TableContainer component={Paper} sx={{ borderRadius: 2, boxShadow: '0 4px 20px rgba(0,0,0,0.08)' }}>
         <Table>
           <TableHead>
-            <TableRow sx={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white' }}>
+            <TableRow sx={{ background: 'linear-gradient(135deg, #1976d2 0%, #42a5f5 100%)', color: 'white' }}>
               <TableCell sx={{ color: 'white', fontWeight: 'bold', py: 2 }}>
                 <Typography variant="subtitle2" sx={{ color: 'inherit', fontWeight: 'bold' }}>Item Name</Typography>
               </TableCell>

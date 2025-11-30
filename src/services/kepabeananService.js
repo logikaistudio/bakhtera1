@@ -37,9 +37,27 @@ export async function fetchItems() {
 }
 
 export async function createMovement(payload) {
-  const url = `${API_BASE}/kepabeanan/movements`;
+  const url = `${API_BASE}/inventory/movements`;
   const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
   if (!res.ok) throw new Error('Create movement failed');
+  return res.json();
+}
+
+export async function updateMovement(id, payload) {
+  const url = `${API_BASE}/inventory/movements/${id}`;
+  const res = await fetch(url, { 
+    method: 'PUT', 
+    headers: { 'Content-Type': 'application/json' }, 
+    body: JSON.stringify(payload) 
+  });
+  if (!res.ok) throw new Error('Update movement failed');
+  return res.json();
+}
+
+export async function deleteMovement(id) {
+  const url = `${API_BASE}/inventory/movements/${id}`;
+  const res = await fetch(url, { method: 'DELETE' });
+  if (!res.ok) throw new Error('Delete movement failed');
   return res.json();
 }
 
@@ -101,4 +119,19 @@ export async function migrateBridgeInventory(payload = []) {
   return res.json();
 }
 
-export default { fetchInbound };
+export default { 
+  fetchInbound, 
+  fetchOutbound, 
+  fetchItems, 
+  createItem, 
+  createMovement, 
+  updateMovement, 
+  deleteMovement, 
+  fetchInventoryMovements, 
+  fetchLocations, 
+  createLocation, 
+  fetchMutasiAggregation, 
+  fetchWip, 
+  fetchMutasiBahan, 
+  migrateBridgeInventory 
+};

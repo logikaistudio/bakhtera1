@@ -155,7 +155,7 @@ export default function InboundReport() {
     >
       {/* Filters Section */}
       <Paper elevation={1} sx={{ p: 2.5, mb: 3, backgroundColor: 'white' }}>
-        <Typography variant="h6" sx={{ mb: 2, fontWeight: 'bold', color: '#667eea' }}>
+        <Typography variant="h6" sx={{ mb: 2, fontWeight: 'bold', color: '#1976d2' }}>
           Filter Data
         </Typography>
         <Grid container spacing={2}>
@@ -228,7 +228,7 @@ export default function InboundReport() {
       {summary && (
         <Grid container spacing={2} sx={{ mb: 3 }}>
           <Grid item xs={12} sm={6} md={4}>
-            <Card elevation={0} sx={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white' }}>
+            <Card elevation={0} sx={{ background: 'linear-gradient(135deg, #1976d2 0%, #42a5f5 100%)', color: 'white' }}>
               <CardContent>
                 <Typography color="inherit" variant="body2" sx={{ opacity: 0.8 }}>
                   Total Dokumen
@@ -269,44 +269,44 @@ export default function InboundReport() {
       <TableContainer component={Paper} elevation={1} sx={{ overflowX: 'auto' }}>
         <Table sx={{ minWidth: 1400 }}>
           <TableHead>
-            <TableRow sx={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white' }}>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea', width: 50, textAlign: 'center' }}>
+            <TableRow sx={{ background: 'linear-gradient(135deg, #1976d2 0%, #42a5f5 100%)', color: 'white' }}>
+              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2', width: 50, textAlign: 'center' }}>
                 No
               </TableCell>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea' }}>
+              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2' }}>
                 Jenis Dokumen Pabean
               </TableCell>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea' }}>
+              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2' }}>
                 Nomor Dokumen
               </TableCell>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea' }}>
+              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2' }}>
                 Tanggal Dokumen
               </TableCell>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea' }}>
+              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2' }}>
                 No. Bukti Penerimaan
               </TableCell>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea' }}>
+              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2' }}>
                 Tanggal Penerimaan
               </TableCell>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea' }}>
+              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2' }}>
                 Pengirim Barang
               </TableCell>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea' }}>
+              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2' }}>
                 Kode Barang
               </TableCell>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea' }}>
+              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2' }}>
                 Nama Barang
               </TableCell>
-              <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea' }}>
+              <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2' }}>
                 Jumlah
               </TableCell>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea', width: 80 }}>
+              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2', width: 80 }}>
                 Satuan
               </TableCell>
-              <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea' }}>
+              <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2' }}>
                 Nilai
               </TableCell>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea', width: 80 }}>
+              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2', width: 80 }}>
                 Mata Uang
               </TableCell>
             </TableRow>
@@ -328,7 +328,7 @@ export default function InboundReport() {
                     transition: 'all 0.2s ease'
                   }}
                 >
-                  <TableCell sx={{ py: 1.5, textAlign: 'center', fontWeight: 'bold', color: '#667eea' }}>
+                  <TableCell sx={{ py: 1.5, textAlign: 'center', fontWeight: 'bold', color: '#1976d2' }}>
                     {idx + 1}
                   </TableCell>
                   <TableCell sx={{ py: 1.5 }}>

@@ -6,6 +6,8 @@ const morgan = require('morgan');
 const inventoryRoutes = require('./routes/inventory');
 const quotationRoutes = require('./routes/quotations');
 const invoiceRoutes = require('./routes/invoices');
+const customerRoutes = require('./routes/customers');
+const vendorRoutes = require('./routes/vendors');
 const db = require('./db');
 
 const app = express();
@@ -23,6 +25,8 @@ app.get('/', (req, res) => {
 app.use('/api', inventoryRoutes);
 app.use('/api', quotationRoutes);
 app.use('/api', invoiceRoutes);
+app.use('/api', customerRoutes);
+app.use('/api', vendorRoutes);
 
 app.use((err, req, res, next) => {
   console.error('Unhandled error', err);

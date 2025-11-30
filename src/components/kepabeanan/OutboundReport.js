@@ -93,7 +93,7 @@ export default function OutboundReport() {
     <BRidgeKepabeananLayout
       title="Laporan Pengeluaran Barang"
       subtitle="Laporan Pengeluaran Barang Dari Gudang (DO/Invoice)"
-      breadcrumbs={['Portal Kepabeanan', 'Pengeluaran']}
+      breadcrumbs={['Pabean', 'Pengeluaran']}
       actions={
         <Box sx={{ display: 'flex', gap: 1 }}>
           <Button
@@ -112,7 +112,7 @@ export default function OutboundReport() {
             startIcon={<DownloadIcon />}
             onClick={exportPDF}
             disabled={!rows.length}
-            sx={{ color: '#667eea', backgroundColor: 'white', '&:hover': { backgroundColor: '#f5f5f5' } }}
+            sx={{ color: '#1976d2', backgroundColor: 'white', '&:hover': { backgroundColor: '#f5f5f5' } }}
           >
             Export PDF
           </Button>
@@ -121,7 +121,7 @@ export default function OutboundReport() {
     >
       {/* Filters Section */}
       <Paper elevation={1} sx={{ p: 2.5, mb: 3, backgroundColor: 'white' }}>
-        <Typography variant="h6" sx={{ mb: 2, fontWeight: 'bold', color: '#667eea' }}>
+        <Typography variant="h6" sx={{ mb: 2, fontWeight: 'bold', color: '#1976d2' }}>
           Filter Data
         </Typography>
         <Grid container spacing={2}>
@@ -177,7 +177,7 @@ export default function OutboundReport() {
       {summary && (
         <Grid container spacing={2} sx={{ mb: 3 }}>
           <Grid item xs={12} sm={6} md={6}>
-            <Card elevation={0} sx={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white' }}>
+            <Card elevation={0} sx={{ background: 'linear-gradient(135deg, #1976d2 0%, #42a5f5 100%)', color: 'white' }}>
               <CardContent>
                 <Typography color="inherit" variant="body2" sx={{ opacity: 0.8 }}>
                   Total Dokumen
@@ -207,20 +207,20 @@ export default function OutboundReport() {
       <TableContainer component={Paper} elevation={1} sx={{ overflowX: 'auto' }}>
         <Table sx={{ minWidth: 1300 }}>
           <TableHead>
-            <TableRow sx={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white' }}>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea', width: 50, textAlign: 'center' }}>No</TableCell>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea' }}>Jenis Dokumen</TableCell>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea', fontFamily: 'monospace' }}>Nomor Dokumen</TableCell>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea' }}>Tanggal Dokumen</TableCell>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea', fontFamily: 'monospace' }}>Bukti Pengeluaran (Nomor)</TableCell>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea' }}>Bukti Pengeluaran (Tanggal)</TableCell>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea' }}>Penerima</TableCell>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea', fontWeight: 'bold' }}>Kode Barang</TableCell>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea' }}>Nama Barang</TableCell>
-              <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea' }}>Jumlah</TableCell>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea', width: 80 }}>Satuan</TableCell>
-              <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea' }}>Nilai</TableCell>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea', width: 80 }}>Mata Uang</TableCell>
+            <TableRow sx={{ background: 'linear-gradient(135deg, #1976d2 0%, #42a5f5 100%)', color: 'white' }}>
+              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2', width: 50, textAlign: 'center' }}>No</TableCell>
+              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2' }}>Jenis Dokumen</TableCell>
+              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2', fontFamily: 'monospace' }}>Nomor Dokumen</TableCell>
+              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2' }}>Tanggal Dokumen</TableCell>
+              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2', fontFamily: 'monospace' }}>Bukti Pengeluaran (Nomor)</TableCell>
+              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2' }}>Bukti Pengeluaran (Tanggal)</TableCell>
+              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2' }}>Penerima</TableCell>
+              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2', fontWeight: 'bold' }}>Kode Barang</TableCell>
+              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2' }}>Nama Barang</TableCell>
+              <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2' }}>Jumlah</TableCell>
+              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2', width: 80 }}>Satuan</TableCell>
+              <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2' }}>Nilai</TableCell>
+              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2', width: 80 }}>Mata Uang</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -236,11 +236,11 @@ export default function OutboundReport() {
                   key={idx}
                   hover
                   sx={{
-                    '&:hover': { backgroundColor: 'rgba(103, 126, 234, 0.04)' },
+                    '&:hover': { backgroundColor: 'rgba(25, 118, 210, 0.04)' },
                     transition: 'all 0.2s ease'
                   }}
                 >
-                  <TableCell sx={{ py: 1.5, textAlign: 'center', fontWeight: 'bold', color: '#667eea' }}>{idx + 1}</TableCell>
+                  <TableCell sx={{ py: 1.5, textAlign: 'center', fontWeight: 'bold', color: '#1976d2' }}>{idx + 1}</TableCell>
                   <TableCell sx={{ py: 1.5 }}>{row.doc_type || ''}</TableCell>
                   <TableCell sx={{ py: 1.5, fontFamily: 'monospace' }}>{row.doc_number || ''}</TableCell>
                   <TableCell sx={{ py: 1.5 }}>{row.doc_date || ''}</TableCell>

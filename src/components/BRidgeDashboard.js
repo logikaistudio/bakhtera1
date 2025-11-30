@@ -42,6 +42,7 @@ import {
 import BridgeHeader from './BridgeHeader';
 import BridgeStatCard from './BridgeStatCard';
 import dataSyncService from '../services/dataSync';
+import mutationTrackingService from '../services/mutationTrackingService';
 
 const BRidgeDashboard = () => {
   const [dashboardData, setDashboardData] = useState({
@@ -66,7 +67,12 @@ const BRidgeDashboard = () => {
       const vendors = dataSyncService.getVendorData() || [];
       const inventory = dataSyncService.getInventoryData() || [];
       
-      console.info('✓ BRIDGE Dashboard: Loaded customers=%d, vendors=%d, inventory=%d', customers.length, vendors.length, inventory.length);
+      // Load mutation tracking data
+      const mutationStats = mutationTrackingService.getMutationStats();
+      const recentMutations = mutationTrackingService.getRecentMutations(5);
+      
+      console.info('✓ BRIDGE Dashboard: Loaded customers=%d, vendors=%d, inventory=%d, mutations=%d', 
+        customers.length, vendors.length, inventory.length, mutationStats.totalMutations);
       
       // Generate sample data for quotations, invoices, and warehouse operations
       const quotations = generateSampleQuotations(customers);
@@ -79,7 +85,9 @@ const BRidgeDashboard = () => {
         inventory,
         quotations,
         invoices,
-        warehouseOps
+        warehouseOps,
+        mutationStats,
+        recentMutations
       });
     } catch (error) {
       console.error('Error loading dashboard data:', error);
@@ -181,19 +189,19 @@ const BRidgeDashboard = () => {
   return (
     <Box>
       <BridgeHeader
-        title="Warehouse Management"
-        subtitle="Complete warehouse operations including customer management, vendor management, inventory tracking, and revenue analysis."
+        title="Warehouse"
+        subtitle="Complete warehouse operations including customer, vendor/shipper, inventory tracking, and revenue analysis."
         actions={<Button variant="outlined" startIcon={<FilterIcon />} onClick={loadDashboardData}>Refresh Data</Button>}
       />
 
       <Alert severity="info" sx={{ mb: 3 }}>
-        <strong>Warehouse Management:</strong> Complete warehouse operations including customer management,
-        vendor management, inventory tracking, and revenue analysis from quotations and invoices.
+        <strong>Warehouse:</strong> Complete warehouse operations including customer, vendor/shipper,
+        inventory tracking, and revenue analysis from quotations and invoices.
       </Alert>
 
       {/* Key Performance Metrics */}
       <Grid container spacing={2.5} sx={{ mb: 4 }}>
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid item xs={12} sm={6} md={2.4}>
           <BridgeStatCard
             title="Active Customers"
             value={totalCustomers}
@@ -203,7 +211,7 @@ const BRidgeDashboard = () => {
           />
         </Grid>
 
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid item xs={12} sm={6} md={2.4}>
           <BridgeStatCard
             title="Active Vendors"
             value={totalVendors}
@@ -213,7 +221,7 @@ const BRidgeDashboard = () => {
           />
         </Grid>
 
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid item xs={12} sm={6} md={2.4}>
           <BridgeStatCard
             title="Inventory Items"
             value={totalInventoryItems}
@@ -223,7 +231,17 @@ const BRidgeDashboard = () => {
           />
         </Grid>
 
-        <Grid item xs={12} sm={6} md={3}>
+        <Grid item xs={12} sm={6} md={2.4}>
+          <BridgeStatCard
+            title="Total Mutations"
+            value={dashboardData.mutationStats?.totalMutations || 0}
+            gradient="linear-gradient(135deg, #8b5cf6 0%, #a855f7 100%)"
+            icon={<AssignmentIcon sx={{ fontSize: 24, color: 'white' }} />}
+            changeText="Mutation Records"
+          />
+        </Grid>
+
+        <Grid item xs={12} sm={6} md={2.4}>
           <BridgeStatCard
             title="Total Revenue"
             value={formatCurrency(totalRevenue)}
@@ -376,6 +394,115 @@ const BRidgeDashboard = () => {
               </List>
             </CardContent>
           </Card>
+
+          {/* Mutation Tracking Summary */}
+          <Card sx={{ mb: 3 }}>
+            <CardContent>
+              <Box display="flex" alignItems="center" mb={2}>
+                <AssignmentIcon color="primary" sx={{ mr: 1 }} />
+                <Typography variant="h6" sx={{ fontWeight: 'bold' }}>
+                  Mutation Tracking
+                </Typography>
+                <Box flexGrow={1} />
+                <Chip label={dashboardData.mutationStats?.totalMutations || 0} size="small" color="primary" />
+              </Box>
+              <List>
+                <ListItem>
+                  <ListItemIcon>
+                    <TrendingUpIcon color="success" />
+                  </ListItemIcon>
+                  <ListItemText
+                    primary="Goods In (IN)"
+                    secondary={`${dashboardData.mutationStats?.inboundCount || 0} transactions`}
+                  />
+                  <Chip label="IN" color="success" size="small" />
+                </ListItem>
+                <ListItem>
+                  <ListItemIcon>
+                    <TrendingDownIcon color="error" />
+                  </ListItemIcon>
+                  <ListItemText
+                    primary="Goods Out (OUT)"
+                    secondary={`${dashboardData.mutationStats?.outboundCount || 0} transactions`}
+                  />
+                  <Chip label="OUT" color="error" size="small" />
+                </ListItem>
+                <ListItem>
+                  <ListItemIcon>
+                    <ScheduleIcon color="warning" />
+                  </ListItemIcon>
+                  <ListItemText
+                    primary="Adjustments"
+                    secondary={`${dashboardData.mutationStats?.adjustmentCount || 0} adjustments`}
+                  />
+                  <Chip label="ADJUST" color="warning" size="small" />
+                </ListItem>
+              </List>
+              
+              {/* Condition Breakdown */}
+              {dashboardData.mutationStats && (
+                <Box mt={2}>
+                  <Typography variant="subtitle2" color="textSecondary" gutterBottom>
+                    Condition Breakdown
+                  </Typography>
+                  <Box display="flex" gap={1} flexWrap="wrap">
+                    <Chip 
+                      label={`Baik: ${dashboardData.mutationStats.conditionCounts.baik}`}
+                      color="success"
+                      size="small"
+                      variant="outlined"
+                    />
+                    <Chip 
+                      label={`Rusak: ${dashboardData.mutationStats.conditionCounts.rusak}`}
+                      color="error"
+                      size="small"
+                      variant="outlined"
+                    />
+                    <Chip 
+                      label={`Hilang: ${dashboardData.mutationStats.conditionCounts.hilang}`}
+                      color="warning"
+                      size="small"
+                      variant="outlined"
+                    />
+                  </Box>
+                </Box>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Recent Mutations */}
+          {dashboardData.recentMutations && dashboardData.recentMutations.length > 0 && (
+            <Card sx={{ mb: 3 }}>
+              <CardContent>
+                <Box display="flex" alignItems="center" mb={2}>
+                  <AssignmentIcon color="primary" sx={{ mr: 1 }} />
+                  <Typography variant="h6" sx={{ fontWeight: 'bold' }}>
+                    Recent Mutations
+                  </Typography>
+                  <Box flexGrow={1} />
+                  <Chip label={dashboardData.recentMutations.length} size="small" color="primary" />
+                </Box>
+                <List dense>
+                  {dashboardData.recentMutations.map((mutation) => (
+                    <ListItem key={mutation.id} divider>
+                      <ListItemText
+                        primary={`${mutation.itemName} (${mutation.quantity} units)`}
+                        secondary={`${mutation.awb || mutation.bl} • ${mutation.pic} • ${new Date(mutation.timestamp).toLocaleDateString('id-ID')}`}
+                      />
+                      <Chip 
+                        label={mutation.condition} 
+                        size="small"
+                        color={
+                          mutation.condition === 'baik' ? 'success' :
+                          mutation.condition === 'rusak' ? 'error' : 'warning'
+                        }
+                      />
+                    </ListItem>
+                  ))}
+                </List>
+              </CardContent>
+            </Card>
+          )}
 
           {/* Warehouse Operations */}
           <Card>

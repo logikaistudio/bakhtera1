@@ -306,14 +306,34 @@ const dataSyncService = {
   },
 
   // Invoice operations
+  getInvoices: async () => {
+    try {
+      const data = localStorage.getItem('bridgeInvoices');
+      if (data) {
+        return JSON.parse(data);
+      }
+      // If no data exists, return empty (seeding happens in component)
+      return [];
+    } catch (error) {
+      console.error('Error getting invoices:', error);
+      return [];
+    }
+  },
+
   createInvoice: async (invoiceData) => {
     try {
-      return {
+      const invoices = dataSyncService.getInvoices();
+      const newInvoice = {
         id: Date.now().toString(),
         invoiceNumber: `INV-${Date.now()}`,
         ...invoiceData,
-        createdAt: new Date().toISOString()
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        status: 'draft'
       };
+      invoices.push(newInvoice);
+      localStorage.setItem('bridgeInvoices', JSON.stringify(invoices));
+      return newInvoice;
     } catch (error) {
       console.error('Error creating invoice:', error);
       return {
@@ -322,6 +342,60 @@ const dataSyncService = {
         ...invoiceData,
         createdAt: new Date().toISOString()
       };
+    }
+  },
+
+  updateInvoice: async (id, invoiceData) => {
+    try {
+      const invoices = dataSyncService.getInvoices();
+      const index = invoices.findIndex(inv => inv.id === id);
+      if (index !== -1) {
+        invoices[index] = {
+          ...invoices[index],
+          ...invoiceData,
+          updatedAt: new Date().toISOString()
+        };
+        localStorage.setItem('bridgeInvoices', JSON.stringify(invoices));
+        return invoices[index];
+      }
+      return { id, ...invoiceData };
+    } catch (error) {
+      console.error('Error updating invoice:', error);
+      return { id, ...invoiceData };
+    }
+  },
+
+  deleteInvoice: async (id) => {
+    try {
+      const invoices = dataSyncService.getInvoices();
+      const filteredInvoices = invoices.filter(inv => inv.id !== id);
+      localStorage.setItem('bridgeInvoices', JSON.stringify(filteredInvoices));
+      return true;
+    } catch (error) {
+      console.error('Error deleting invoice:', error);
+      return true;
+    }
+  },
+
+  changeInvoiceStatus: async (id, status) => {
+    try {
+      const invoices = dataSyncService.getInvoices();
+      const index = invoices.findIndex(inv => inv.id === id);
+      if (index !== -1) {
+        invoices[index] = {
+          ...invoices[index],
+          status,
+          updatedAt: new Date().toISOString(),
+          ...(status === 'sent' && { sentAt: new Date().toISOString() }),
+          ...(status === 'paid' && { paidAt: new Date().toISOString() })
+        };
+        localStorage.setItem('bridgeInvoices', JSON.stringify(invoices));
+        return invoices[index];
+      }
+      return { id, status };
+    } catch (error) {
+      console.error('Error changing invoice status:', error);
+      return { id, status };
     }
   },
 
@@ -368,6 +442,120 @@ const dataSyncService = {
     } catch (error) {
       console.error('Error deleting operational cost:', error);
       return true;
+    }
+  },
+
+  // B-ridge Vendor operations
+  getVendorData: () => {
+    try {
+      const data = localStorage.getItem('bridgeVendorData');
+      if (data) {
+        return JSON.parse(data);
+      }
+      // If no data exists, return empty (seeding happens in component)
+      return [];
+    } catch (error) {
+      console.error('Error getting vendor data:', error);
+      return [];
+    }
+  },
+
+  setVendorData: (vendors) => {
+    try {
+      localStorage.setItem('bridgeVendorData', JSON.stringify(vendors));
+      return true;
+    } catch (error) {
+      console.error('Error setting vendor data:', error);
+      return false;
+    }
+  },
+
+  createVendor: async (vendorData) => {
+    try {
+      const vendors = dataSyncService.getVendorData();
+      const newVendor = {
+        ...vendorData,
+        id: `VEND-${String(vendors.length + 1).padStart(3, '0')}`,
+        vendorId: `BRIV${new Date().getFullYear().toString().slice(-2)}${String(vendors.length + 1).padStart(6, '0')}`,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+      vendors.push(newVendor);
+      dataSyncService.setVendorData(vendors);
+      return newVendor;
+    } catch (error) {
+      console.error('Error creating vendor:', error);
+      return { 
+        id: Date.now().toString(),
+        vendorId: `BRIV${new Date().getFullYear().toString().slice(-2)}${Date.now().toString().slice(-6)}`,
+        ...vendorData 
+      };
+    }
+  },
+
+  updateVendor: async (id, vendorData) => {
+    try {
+      const vendors = dataSyncService.getVendorData();
+      const index = vendors.findIndex(v => v.id === id);
+      if (index !== -1) {
+        vendors[index] = {
+          ...vendors[index],
+          ...vendorData,
+          updatedAt: new Date().toISOString()
+        };
+        dataSyncService.setVendorData(vendors);
+        return vendors[index];
+      }
+      return { id, ...vendorData };
+    } catch (error) {
+      console.error('Error updating vendor:', error);
+      return { id, ...vendorData };
+    }
+  },
+
+  deleteVendor: async (id) => {
+    try {
+      const vendors = dataSyncService.getVendorData();
+      const filteredVendors = vendors.filter(v => v.id !== id);
+      dataSyncService.setVendorData(filteredVendors);
+      return true;
+    } catch (error) {
+      console.error('Error deleting vendor:', error);
+      return true;
+    }
+  },
+
+  getVendors: async () => {
+    try {
+      return dataSyncService.getVendorData();
+    } catch (error) {
+      console.error('Error getting vendors:', error);
+      return [];
+    }
+  },
+
+  // B-ridge Inventory operations
+  getInventoryData: () => {
+    try {
+      const data = localStorage.getItem('bridgeInventoryData');
+      if (data) {
+        return JSON.parse(data);
+      }
+      // If no data exists, return empty (seeding happens in component)
+      return [];
+    } catch (error) {
+      console.error('Error getting inventory data:', error);
+      return [];
+    }
+  },
+
+  setInventoryData: (inventory) => {
+    try {
+      localStorage.setItem('bridgeInventoryData', JSON.stringify(inventory));
+      return true;
+    } catch (error) {
+      console.error('Error setting inventory data:', error);
+      return false;
     }
   },
 

@@ -60,10 +60,9 @@ import dataSyncService from '../services/dataSync';
 import notificationService from '../services/notificationService';
 import warehouseDataService from '../services/warehouseDataService';
 import { formatCurrency, formatNumber } from '../services/currencyUtils';
-import BridgeHeader from './BridgeHeader';
-import BridgeStatCard from './BridgeStatCard';
+import { BRIDGE_STYLES, BRIDGE_TYPOGRAPHY } from '../styles/bridgeStyles';
 
-// Integrated Accounting Ledger for B-ridge
+// Integrated Finance for B-ridge
 const BRidgeAccountingLedger = ({ onNotification }) => {
   const [ledgerEntries, setLedgerEntries] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -521,26 +520,32 @@ const BRidgeAccountingLedger = ({ onNotification }) => {
 
   return (
     <Box>
-      <BridgeHeader
-        title="Accounting Ledger"
-        subtitle="Integrated financial transactions for BRiDGE"
-        actions={(
+      <Box sx={BRIDGE_STYLES.HEADER_CONTAINER}>
+        <Typography sx={BRIDGE_TYPOGRAPHY.HEADER}>
+          Finance
+        </Typography>
+        <Typography sx={BRIDGE_TYPOGRAPHY.SUBTITLE}>
+          Integrated financial transactions for BRiDGE
+        </Typography>
+        <Box display="flex" gap={1} sx={{ mt: 2 }}>
           <Button 
-            variant="contained" 
-            startIcon={<AddIcon />} 
+            variant="contained"
+            startIcon={<AddIcon />}
             onClick={() => {
               setSelectedEntry(null);
               setDialogOpen(true);
             }}
+            size="small"
+            sx={BRIDGE_STYLES.BUTTON_PRIMARY}
           >
             Add Entry
           </Button>
-        )}
-      />
+        </Box>
+      </Box>
 
       <Grid container spacing={2} sx={{ mb: 3 }}>
         <Grid item xs={12} sm={6} md={3}>
-          <BridgeStatCard title="Total Debits" value={formatCurrency(accountStats.totalDebits)} gradient="linear-gradient(135deg, #667eea 0%, #764ba2 100%)" />
+          <BridgeStatCard title="Total Debits" value={formatCurrency(accountStats.totalDebits)} gradient="linear-gradient(135deg, #1976d2 0%, #42a5f5 100%)" />
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
           <BridgeStatCard title="Total Credits" value={formatCurrency(accountStats.totalCredits)} gradient="linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)" />
@@ -555,7 +560,7 @@ const BRidgeAccountingLedger = ({ onNotification }) => {
 
       <Alert severity="info" sx={{ mb: 2 }}>
         <strong>B-ridge Integration:</strong> All financial transactions from customers, vendors, 
-        inventory movements, and warehouse operations are automatically recorded in the accounting ledger.
+        inventory movements, and warehouse operations are automatically recorded in Finance.
       </Alert>
 
       {/* Tabs */}

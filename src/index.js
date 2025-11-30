@@ -14,9 +14,9 @@ const router = {
 
 const theme = createTheme({
   palette: {
-    // Align primary/secondary with BRiDGE Customs Portal gradients
+    // Align primary/secondary with sidebar color
     primary: {
-      main: '#667eea',
+      main: '#1976d2',
       contrastText: '#ffffff'
     },
     secondary: {
@@ -106,11 +106,19 @@ const theme = createTheme({
     MuiTableCell: {
       styleOverrides: {
         head: {
-          backgroundColor: '#667eea',
+          backgroundColor: '#1976d2',
           color: '#ffffff',
           fontWeight: 700,
           fontSize: '0.875rem',
           padding: '16px'
+        }
+      }
+    },
+    MuiAppBar: {
+      styleOverrides: {
+        root: {
+          backgroundColor: '#1976d2',
+          color: '#ffffff'
         }
       }
     },

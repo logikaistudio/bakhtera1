@@ -12,6 +12,8 @@ function ensureFile() {
       salesOrders: [],
       invoices: [],
       consignments: [],
+      customers: [],
+      vendors: [],
       _idempotency: {}
     };
     fs.writeFileSync(DATA_FILE, JSON.stringify(initial, null, 2));
@@ -32,6 +34,8 @@ function getData() {
       salesOrders: [],
       invoices: [],
       consignments: [],
+      customers: [],
+      vendors: [],
       _idempotency: {}
     };
     fs.writeFileSync(DATA_FILE, JSON.stringify(initial, null, 2));

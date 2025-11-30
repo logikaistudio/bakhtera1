@@ -101,7 +101,7 @@ export default function WipReport() {
     >
       {/* Filters Section */}
       <Paper elevation={1} sx={{ p: 2.5, mb: 3, backgroundColor: 'white' }}>
-        <Typography variant="h6" sx={{ mb: 2, fontWeight: 'bold', color: '#667eea' }}>
+        <Typography variant="h6" sx={{ mb: 2, fontWeight: 'bold', color: '#1976d2' }}>
           Filter Data
         </Typography>
         <Grid container spacing={2}>
@@ -143,7 +143,7 @@ export default function WipReport() {
       {summary && (
         <Grid container spacing={2} sx={{ mb: 3 }}>
           <Grid item xs={12}>
-            <Card elevation={0} sx={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white' }}>
+            <Card elevation={0} sx={{ background: 'linear-gradient(135deg, #1976d2 0%, #42a5f5 100%)', color: 'white' }}>
               <CardContent>
                 <Typography color="inherit" variant="body2" sx={{ opacity: 0.8 }}>
                   Total Record
@@ -161,11 +161,11 @@ export default function WipReport() {
       <TableContainer component={Paper} elevation={1} sx={{ overflowX: 'auto' }}>
         <Table sx={{ minWidth: 800 }}>
           <TableHead>
-            <TableRow sx={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white' }}>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea' }}>Kode Barang</TableCell>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea' }}>Nama Barang</TableCell>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea', width: 80 }}>Satuan</TableCell>
-              <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea' }}>Jumlah</TableCell>
+            <TableRow sx={{ background: 'linear-gradient(135deg, #1976d2 0%, #42a5f5 100%)', color: 'white' }}>
+              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2' }}>Kode Barang</TableCell>
+              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2' }}>Nama Barang</TableCell>
+              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2', width: 80 }}>Satuan</TableCell>
+              <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2' }}>Jumlah</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>

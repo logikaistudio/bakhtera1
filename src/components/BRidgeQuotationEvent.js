@@ -28,10 +28,12 @@ import {
   Tooltip,
   Stepper,
   Step,
-  StepLabel
+  StepLabel,
+  Chip
 } from '@mui/material';
-import { Add as AddIcon, Edit as EditIcon, Delete as DeleteIcon, Visibility as ViewIcon } from '@mui/icons-material';
+import { Add as AddIcon, Edit as EditIcon, Delete as DeleteIcon, Visibility as ViewIcon, CheckCircle as ConfirmIcon, Person as PersonIcon } from '@mui/icons-material';
 import BridgeHeader from './BridgeHeader';
+import dataSyncService from '../services/dataSync';
 
 const API_BASE = process.env.REACT_APP_LOCAL_STORAGE_SERVER_URL || '';
 
@@ -62,6 +64,7 @@ const emptyItem = () => ({
 
 export default function BRidgeQuotationEvent() {
   const [quotations, setQuotations] = useState([]);
+  const [customers, setCustomers] = useState([]);
   const [openDialog, setOpenDialog] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [activeStep, setActiveStep] = useState(0);
@@ -84,7 +87,19 @@ export default function BRidgeQuotationEvent() {
     createdBy: 'sales_bridge'
   });
 
-  useEffect(() => { fetchList(); }, []);
+  useEffect(() => { 
+    fetchList(); 
+    loadCustomers();
+  }, []);
+
+  const loadCustomers = async () => {
+    try {
+      const customerData = dataSyncService.getCustomerData();
+      setCustomers(customerData || []);
+    } catch (error) {
+      console.error('Error loading customers:', error);
+    }
+  };
 
   function createSampleQuotations() {
     return [
@@ -192,6 +207,89 @@ export default function BRidgeQuotationEvent() {
     fetchList();
   }
 
+  const handleApprove = async (quotation) => {
+    if (!window.confirm('Approve this quotation? This will automatically create a sales order and make it available for confirmation.')) return;
+    
+    try {
+      const approvedQuotation = { 
+        ...quotation, 
+        status: 'approved', 
+        approvedAt: new Date().toISOString() 
+      };
+      
+      // Update quotation status
+      const storedKey = 'bridge_quotations';
+      const quotations = JSON.parse(localStorage.getItem(storedKey) || '[]');
+      const index = quotations.findIndex(q => q.id === quotation.id);
+      if (index !== -1) {
+        quotations[index] = approvedQuotation;
+        localStorage.setItem(storedKey, JSON.stringify(quotations));
+      }
+      
+      // Automatically create sales order
+      const salesOrderData = {
+        id: `SO-${Date.now()}`,
+        quotationId: quotation.id,
+        quotationNumber: quotation.quotationNumber,
+        customerName: quotation.customer?.name || '',
+        customerEmail: quotation.customer?.email || '',
+        customerPhone: quotation.customer?.phone || '',
+        customer: quotation.customer,
+        items: quotation.items?.map(item => ({
+          sku: item.sku || item.itemName,
+          description: item.description || item.itemName,
+          quantity: item.quantity,
+          unitPrice: item.unitPrice,
+          total: item.total,
+        })) || [],
+        subtotal: quotation.costs?.subtotalBeforeTax || 0,
+        tax: quotation.costs?.taxAmount || 0,
+        total: quotation.costs?.total || 0,
+        deliveryDate: quotation.event?.startDate || new Date().toISOString().split('T')[0],
+        status: 'pending_confirmation',
+        createdAt: new Date().toISOString(),
+      };
+
+      // Store sales order
+      const salesOrdersKey = 'bridge_sales_orders';
+      const salesOrders = JSON.parse(localStorage.getItem(salesOrdersKey) || '[]');
+      salesOrders.push(salesOrderData);
+      localStorage.setItem(salesOrdersKey, JSON.stringify(salesOrders));
+      
+      fetchList();
+      
+      // Show success message
+      if (typeof onNotification === 'function') {
+        onNotification(`Quotation approved and Sales Order ${salesOrderData.id} created automatically`, 'success');
+      }
+    } catch (error) {
+      console.error('Error approving quotation:', error);
+      if (typeof onNotification === 'function') {
+        onNotification('Error approving quotation', 'error');
+      }
+    }
+  };
+
+  const handleReject = async (quotation) => {
+    if (!window.confirm('Reject this quotation?')) return;
+    
+    try {
+      const rejectedQuotation = { ...quotation, status: 'rejected', rejectedAt: new Date().toISOString() };
+      
+      // Store in localStorage
+      const storedKey = 'bridge_quotations';
+      const quotations = JSON.parse(localStorage.getItem(storedKey) || '[]');
+      const index = quotations.findIndex(q => q.id === quotation.id);
+      if (index !== -1) {
+        quotations[index] = rejectedQuotation;
+        localStorage.setItem(storedKey, JSON.stringify(quotations));
+        fetchList();
+      }
+    } catch (error) {
+      console.error('Error rejecting quotation:', error);
+    }
+  };
+
   function updateItem(idx, field, value) {
     const items = [...form.items];
     items[idx] = { ...items[idx], [field]: value };
@@ -214,17 +312,48 @@ export default function BRidgeQuotationEvent() {
   }
 
   async function handleSave() {
-    const costs = recalcCosts(form);
-    const payload = { ...form, quotationType: 'event_warehouse', costs: { ...form.costs, ...costs } };
-    const method = editingId ? 'PUT' : 'POST';
-    const url = editingId ? `${API_BASE}/api/quotations/${editingId}` : `${API_BASE}/api/quotations`;
+    try {
+      const costs = recalcCosts(form);
+      const quotationData = {
+        ...form,
+        quotationType: 'event_warehouse',
+        costs: { ...form.costs, ...costs },
+        id: editingId || `QT-${Date.now()}`,
+        quotationNumber: form.quotationNumber || `QT-BRIDGE-${Date.now()}`,
+        createdAt: editingId ? form.createdAt : new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
 
-    const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-    if (res.ok) {
+      // Get existing quotations
+      const storedKey = 'bridge_quotations';
+      const quotations = JSON.parse(localStorage.getItem(storedKey) || '[]');
+      
+      if (editingId) {
+        // Update existing quotation
+        const index = quotations.findIndex(q => q.id === editingId);
+        if (index !== -1) {
+          quotations[index] = quotationData;
+        }
+      } else {
+        // Add new quotation
+        quotations.push(quotationData);
+      }
+
+      // Save to localStorage
+      localStorage.setItem(storedKey, JSON.stringify(quotations));
+      
       setOpenDialog(false);
       fetchList();
-    } else {
-      console.error('Save failed', await res.text());
+      
+      // Show success message
+      if (typeof onNotification === 'function') {
+        onNotification(editingId ? 'Quotation updated successfully' : 'Quotation created successfully', 'success');
+      }
+    } catch (error) {
+      console.error('Save failed', error);
+      if (typeof onNotification === 'function') {
+        onNotification('Failed to save quotation', 'error');
+      }
     }
   }
 
@@ -243,16 +372,17 @@ export default function BRidgeQuotationEvent() {
               <TableCell>QT #</TableCell>
               <TableCell>Customer</TableCell>
               <TableCell>Event / Venue</TableCell>
-              <TableCell>AWB/BL</TableCell>
-              <TableCell align="right">Total</TableCell>
+              <TableCell>Items</TableCell>
+              <TableCell align="right">Total Amount</TableCell>
               <TableCell>Status</TableCell>
+              <TableCell>Date</TableCell>
               <TableCell>Actions</TableCell>
             </TableRow>
           </TableHead>
           {quotations.length === 0 ? (
             <TableBody>
               <TableRow>
-                <TableCell colSpan={7} align="center" sx={{ py: 4 }}>
+                <TableCell colSpan={8} align="center" sx={{ py: 4 }}>
                   <Typography variant="body2" color="textSecondary">
                     No quotations found. Click "New Quotation" to create one.
                   </Typography>
@@ -263,12 +393,41 @@ export default function BRidgeQuotationEvent() {
             <TableBody>
               {quotations.map(q => (
                 <TableRow key={q.id} hover>
-                <TableCell>{q.quotationNumber}</TableCell>
-                <TableCell>{q.customer?.name}</TableCell>
-                <TableCell>{q.event?.name} / {q.event?.venue}</TableCell>
-                <TableCell>{q.shipment?.awb || q.shipment?.bl || '-'}</TableCell>
-                <TableCell align="right">Rp {(q.costs?.total||0).toLocaleString('id-ID')}</TableCell>
-                <TableCell>{q.status}</TableCell>
+                <TableCell>
+                  <Typography variant="body2" fontWeight="bold">{q.quotationNumber}</Typography>
+                  <Typography variant="caption" color="textSecondary">{q.id}</Typography>
+                </TableCell>
+                <TableCell>
+                  <Typography variant="body2">{q.customer?.name || 'N/A'}</Typography>
+                  <Typography variant="caption" color="textSecondary">{q.customer?.company || ''}</Typography>
+                </TableCell>
+                <TableCell>
+                  <Typography variant="body2">{q.event?.name || 'N/A'}</Typography>
+                  <Typography variant="caption" color="textSecondary">{q.event?.venue || ''}</Typography>
+                </TableCell>
+                <TableCell>
+                  <Typography variant="body2">{q.items?.length || 0} items</Typography>
+                  <Typography variant="caption" color="textSecondary">
+                    {q.items?.[0]?.itemName || 'No items'}
+                  </Typography>
+                </TableCell>
+                <TableCell align="right">
+                  <Typography variant="body2" fontWeight="bold">Rp {(q.costs?.total||0).toLocaleString('id-ID')}</Typography>
+                </TableCell>
+                <TableCell>
+                  <Chip 
+                    label={q.status} 
+                    color={
+                      q.status === 'approved' ? 'success' : 
+                      q.status === 'rejected' ? 'error' : 
+                      q.status === 'draft' ? 'default' : 'primary'
+                    }
+                    size="small"
+                  />
+                </TableCell>
+                <TableCell>
+                  <Typography variant="caption">{q.quotationDate}</Typography>
+                </TableCell>
                 <TableCell>
                   <Tooltip title="View">
                     <IconButton size="small" onClick={()=>{ setForm(q); setOpenDialog(true); setEditingId(q.id); }}><ViewIcon/></IconButton>
@@ -276,8 +435,18 @@ export default function BRidgeQuotationEvent() {
                   <Tooltip title="Edit">
                     <IconButton size="small" onClick={()=>handleEdit(q)}><EditIcon/></IconButton>
                   </Tooltip>
+                  {q.status === 'draft' && (
+                    <>
+                      <Tooltip title="Approve & Create SO">
+                        <IconButton size="small" color="success" onClick={()=>handleApprove(q)}><ConfirmIcon/></IconButton>
+                      </Tooltip>
+                      <Tooltip title="Reject">
+                        <IconButton size="small" color="error" onClick={()=>handleReject(q)}><DeleteIcon/></IconButton>
+                      </Tooltip>
+                    </>
+                  )}
                   <Tooltip title="Delete">
-                    <IconButton size="small" onClick={()=>handleDelete(q.id)}><DeleteIcon/></IconButton>
+                    <IconButton size="small" color="error" onClick={()=>handleDelete(q.id)}><DeleteIcon/></IconButton>
                   </Tooltip>
                 </TableCell>
               </TableRow>
@@ -301,8 +470,57 @@ export default function BRidgeQuotationEvent() {
           {activeStep === 0 && (
             <Box>
               <Grid container spacing={2}>
+                <Grid item xs={12}>
+                  <FormControl fullWidth>
+                    <InputLabel>Select Customer from Database</InputLabel>
+                    <Select
+                      value={form.customer.id || ''}
+                      onChange={(e) => {
+                        const selectedCustomer = customers.find(c => c.id === e.target.value);
+                        if (selectedCustomer) {
+                          setForm({
+                            ...form,
+                            customer: {
+                              id: selectedCustomer.id,
+                              name: selectedCustomer.companyName,
+                              company: selectedCustomer.companyName,
+                              email: selectedCustomer.email,
+                              phone: selectedCustomer.phone,
+                              mobile: selectedCustomer.mobile,
+                              address: selectedCustomer.businessAddress,
+                              taxId: selectedCustomer.taxId,
+                              pic: {
+                                name: selectedCustomer.contactPerson,
+                                phone: selectedCustomer.mobile || selectedCustomer.phone,
+                                email: selectedCustomer.email
+                              }
+                            }
+                          });
+                        }
+                      }}
+                      label="Select Customer from Database"
+                    >
+                      <MenuItem value="">
+                        <em>-- Enter Customer Manually --</em>
+                      </MenuItem>
+                      {customers.map(customer => (
+                        <MenuItem key={customer.id} value={customer.id}>
+                          <Box>
+                            <Typography variant="body2">{customer.companyName}</Typography>
+                            <Typography variant="caption" color="textSecondary">
+                              {customer.customerId} - {customer.industry}
+                            </Typography>
+                          </Box>
+                        </MenuItem>
+                      ))}
+                    </Select>
+                  </FormControl>
+                </Grid>
+                
                 <Grid item xs={12} sm={6}><TextField fullWidth label="Customer Name" value={form.customer.name} onChange={e=>setForm({...form, customer:{...form.customer, name:e.target.value}})} /></Grid>
                 <Grid item xs={12} sm={6}><TextField fullWidth label="Company" value={form.customer.company} onChange={e=>setForm({...form, customer:{...form.customer, company:e.target.value}})} /></Grid>
+                <Grid item xs={12} sm={6}><TextField fullWidth label="Email" value={form.customer.email} onChange={e=>setForm({...form, customer:{...form.customer, email:e.target.value}})} /></Grid>
+                <Grid item xs={12} sm={6}><TextField fullWidth label="Phone" value={form.customer.phone} onChange={e=>setForm({...form, customer:{...form.customer, phone:e.target.value}})} /></Grid>
                 <Grid item xs={12} sm={6}><TextField fullWidth label="PIC Name" value={form.customer?.pic?.name || ''} onChange={e=>setForm({...form, customer:{...form.customer, pic:{...(form.customer?.pic || {}), name:e.target.value}}})} /></Grid>
                 <Grid item xs={12} sm={6}><TextField fullWidth label="PIC Phone" value={form.customer?.pic?.phone || ''} onChange={e=>setForm({...form, customer:{...form.customer, pic:{...(form.customer?.pic || {}), phone:e.target.value}}})} /></Grid>
                 <Grid item xs={12}><TextField fullWidth label="Address" value={form.customer.address} onChange={e=>setForm({...form, customer:{...form.customer, address:e.target.value}})} /></Grid>

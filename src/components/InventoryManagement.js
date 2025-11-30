@@ -56,14 +56,15 @@ const inventoryService = {
 
   async create(item) {
     try {
-      const res = await fetch(`${LOCAL_API}/api/inventory/receive`, {
+      const res = await fetch(`${LOCAL_API}/api/inventory/items`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          sku: item.sku,
-          name: item.name,
-          warehouseId: item.warehouseId,
-          qty: item.qty
+          item_code: item.sku,
+          item_name: item.name,
+          unit: item.unit || 'pcs',
+          item_group: item.category || 'general',
+          description: item.location || ''
         })
       });
       if (!res.ok) throw new Error('Failed to create inventory');

@@ -110,7 +110,7 @@ export default function MutasiProdukReport() {
     >
       {/* Filters Section */}
       <Paper elevation={1} sx={{ p: 2.5, mb: 3, backgroundColor: 'white' }}>
-        <Typography variant="h6" sx={{ mb: 2, fontWeight: 'bold', color: '#667eea' }}>
+        <Typography variant="h6" sx={{ mb: 2, fontWeight: 'bold', color: '#1976d2' }}>
           Filter Data
         </Typography>
         <Grid container spacing={2}>
@@ -152,38 +152,38 @@ export default function MutasiProdukReport() {
       <TableContainer component={Paper} elevation={1} sx={{ overflowX: 'auto' }}>
         <Table sx={{ minWidth: 1200 }}>
           <TableHead>
-            <TableRow sx={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', color: 'white' }}>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea', width: 50, textAlign: 'center' }}>
+              <TableRow sx={{ background: 'linear-gradient(135deg, #1976d2 0%, #42a5f5 100%)', color: 'white' }}>
+                <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2', width: 50, textAlign: 'center' }}>
                 No
               </TableCell>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea', minWidth: 100 }}>
+              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2', minWidth: 100 }}>
                 Kode Barang
               </TableCell>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea', minWidth: 150 }}>
+              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2', minWidth: 150 }}>
                 Nama Barang
               </TableCell>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea', width: 80 }}>
+              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2', width: 80 }}>
                 Satuan
               </TableCell>
-              <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea', minWidth: 100 }}>
+              <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2', minWidth: 100 }}>
                 Saldo Awal
               </TableCell>
-              <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea', minWidth: 80, backgroundColor: '#4caf50' }}>
+              <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', minWidth: 80, backgroundColor: '#4caf50' }}>
                 Masuk
               </TableCell>
-              <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea', minWidth: 80, backgroundColor: '#f44336' }}>
+              <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', minWidth: 80, backgroundColor: '#f44336' }}>
                 Keluar
               </TableCell>
-              <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea', minWidth: 100 }}>
+              <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2', minWidth: 100 }}>
                 Penyesuaian
               </TableCell>
-              <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea', minWidth: 100, backgroundColor: '#9c27b0' }}>
+              <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', minWidth: 100, backgroundColor: '#9c27b0' }}>
                 Saldo Buku
               </TableCell>
-              <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea', minWidth: 100, backgroundColor: '#9c27b0' }}>
+              <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', minWidth: 100, backgroundColor: '#9c27b0' }}>
                 Opname Fisik
               </TableCell>
-              <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#667eea', minWidth: 80 }}>
+              <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2', minWidth: 80 }}>
                 Selisih
               </TableCell>
             </TableRow>
@@ -208,7 +208,7 @@ export default function MutasiProdukReport() {
                       transition: 'all 0.2s ease'
                     }}
                   >
-                    <TableCell sx={{ py: 1.5, textAlign: 'center', fontWeight: 'bold', color: '#667eea' }}>
+                    <TableCell sx={{ py: 1.5, textAlign: 'center', fontWeight: 'bold', color: '#1976d2' }}>
                       {idx + 1}
                     </TableCell>
                     <TableCell sx={{ py: 1.5, fontWeight: 'bold', fontFamily: 'monospace' }}>
