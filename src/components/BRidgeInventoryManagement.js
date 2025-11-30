@@ -807,14 +807,11 @@ const BridgeInventoryManagement = ({ onNotification }) => {
 
   return (
     <Box>
-      <Box sx={BRIDGE_STYLES.HEADER_CONTAINER}>
-        <Typography sx={BRIDGE_TYPOGRAPHY.HEADER}>
+      <Box display="flex" justifyContent="space-between" alignItems="center" mb={3}>
+        <Typography variant="h4" sx={{ fontWeight: 'bold' }}>
           Inventory Management
         </Typography>
-        <Typography sx={BRIDGE_TYPOGRAPHY.SUBTITLE}>
-          Warehouse Inventory Tracking System
-        </Typography>
-        <Box display="flex" gap={1} sx={{ mt: 2 }}>
+        <Box display="flex" gap={1}>
           <Button
             variant="contained"
             startIcon={<AddIcon />}
