@@ -50,7 +50,7 @@ import { fetchItems, createItem, createMovement, updateMovement, fetchInventoryM
 import syncService from '../services/RealTimeSyncService.js';
 import dataSyncService from '../services/dataSync.js';
 import mutationTrackingService from '../services/mutationTrackingService.js';
-import WarehouseManagement from './WarehouseManagement';
+// WarehouseManagement is provided as a top-level Bridge module; remove duplicate in Inventory
 
 // Constants
 const BC_TYPES = [
@@ -837,7 +837,6 @@ const BridgeInventoryManagement = ({ onNotification }) => {
 
       <Tabs value={activeTab} onChange={handleTabChange} sx={{ mb: 2 }}>
         <Tab label="Inventory" />
-        <Tab label="Warehouse" />
       </Tabs>
 
       {activeTab === 0 && (
@@ -1028,7 +1027,7 @@ const BridgeInventoryManagement = ({ onNotification }) => {
         </>
       )}
 
-      {activeTab === 1 && <WarehouseManagement />}
+      {/* Warehouse tab removed from Inventory to avoid duplication. Use Bridge -> Warehouse route instead. */}
 
       {/* Simplified Add/Edit Dialog */}
       <Dialog open={dialogOpen} onClose={handleCloseDialog} maxWidth="lg" fullWidth>
