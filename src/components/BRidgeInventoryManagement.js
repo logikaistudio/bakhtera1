@@ -835,9 +835,7 @@ const BridgeInventoryManagement = ({ onNotification }) => {
         </Box>
       </Box>
 
-      <Tabs value={activeTab} onChange={handleTabChange} sx={{ mb: 2 }}>
-        <Tab label="Inventory" />
-      </Tabs>
+      {/* Inventory tab label removed to match desired form layout */}
 
       {activeTab === 0 && (
         <>
