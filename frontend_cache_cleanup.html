@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inventory Frontend Cache Cleanup</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #1976d2;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .cleanup-section {
+            margin-bottom: 30px;
+            padding: 20px;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            background-color: #fafafa;
+        }
+        .cleanup-section h3 {
+            color: #333;
+            margin-top: 0;
+        }
+        .cleanup-button {
+            background-color: #1976d2;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 10px 10px 0;
+            transition: background-color 0.3s;
+        }
+        .cleanup-button:hover {
+            background-color: #1565c0;
+        }
+        .cleanup-button.danger {
+            background-color: #d32f2f;
+        }
+        .cleanup-button.danger:hover {
+            background-color: #c62828;
+        }
+        .cleanup-button.success {
+            background-color: #388e3c;
+        }
+        .cleanup-button.success:hover {
+            background-color: #2e7d32;
+        }
+        .status {
+            margin-top: 15px;
+            padding: 10px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 14px;
+        }
+        .status.success {
+            background-color: #e8f5e8;
+            color: #2e7d32;
+            border: 1px solid #4caf50;
+        }
+        .status.error {
+            background-color: #ffebee;
+            color: #c62828;
+            border: 1px solid #f44336;
+        }
+        .status.info {
+            background-color: #e3f2fd;
+            color: #1565c0;
+            border: 1px solid #2196f3;
+        }
+        .data-list {
+            background: #f9f9f9;
+            padding: 10px;
+            border-radius: 4px;
+            margin: 10px 0;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        .checkbox-group {
+            margin: 10px 0;
+        }
+        .checkbox-group label {
+            display: block;
+            margin: 5px 0;
+            cursor: pointer;
+        }
+        .checkbox-group input[type="checkbox"] {
+            margin-right: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧹 Inventory Frontend Cache Cleanup</h1>
+        
+        <div class="cleanup-section">
+            <h3>📊 Current Data Status</h3>
+            <p>This tool helps you clean up leftover data in the Bridge Inventory Management system.</p>
+            <button class="cleanup-button" onclick="checkCurrentData()">Check Current Data</button>
+            <div id="dataStatus" class="status info" style="display: none;"></div>
+        </div>
+
+        <div class="cleanup-section">
+            <h3>🗑️ Selective Cache Cleanup</h3>
+            <p>Choose which data to clean up:</p>
+            
+            <div class="checkbox-group">
+                <label><input type="checkbox" id="inventoryData" checked> Bridge Inventory Data</label>
+                <label><input type="checkbox" id="inventoryLegacy" checked> Bridge Inventory Legacy</label>
+                <label><input type="checkbox" id="inventoryUpdate" checked> Bridge Inventory Update</label>
+                <label><input type="checkbox" id="mutations" checked> Bridge Mutations</label>
+                <label><input type="checkbox" id="pendingSync" checked> Bridge Pending Sync</label>
+                <label><input type="checkbox" id="cache" checked> Bridge Inventory Cache</label>
+            </div>
+            
+            <button class="cleanup-button" onclick="selectiveCleanup()">Clean Selected Data</button>
+            <div id="selectiveStatus" class="status" style="display: none;"></div>
+        </div>
+
+        <div class="cleanup-section">
+            <h3>🔥 Complete Cache Cleanup</h3>
+            <p><strong>Warning:</strong> This will remove ALL inventory-related cached data from your browser.</p>
+            
+            <button class="cleanup-button danger" onclick="completeCleanup()">Clear All Cache</button>
+            <button class="cleanup-button" onclick="reloadPage()">Reload Page Only</button>
+            <div id="completeStatus" class="status" style="display: none;"></div>
+        </div>
+
+        <div class="cleanup-section">
+            <h3>✅ Verification</h3>
+            <p>After cleanup, verify the system is working correctly.</p>
+            
+            <button class="cleanup-button success" onclick="verifyCleanup()">Verify Cleanup</button>
+            <div id="verifyStatus" class="status" style="display: none;"></div>
+        </div>
+    </div>
+
+    <script>
+        const inventoryKeys = [
+            'bridgeInventoryData',
+            'bridgeInventory', 
+            'bridge_inventory_update',
+            'bridgeMutations',
+            'bridgePendingSync',
+            'bridge_inventory_data_cache'
+        ];
+
+        function showStatus(elementId, message, type = 'info') {
+            const element = document.getElementById(elementId);
+            element.textContent = message;
+            element.className = `status ${type}`;
+            element.style.display = 'block';
+        }
+
+        function checkCurrentData() {
+            let dataInfo = [];
+            
+            inventoryKeys.forEach(key => {
+                const value = localStorage.getItem(key);
+                if (value) {
+                    try {
+                        const parsed = JSON.parse(value);
+                        if (Array.isArray(parsed)) {
+                            dataInfo.push(`${key}: ${parsed.length} items`);
+                        } else {
+                            dataInfo.push(`${key}: exists (${typeof parsed})`);
+                        }
+                    } catch (e) {
+                        dataInfo.push(`${key}: exists (raw data)`);
+                    }
+                } else {
+                    dataInfo.push(`${key}: empty`);
+                }
+            });
+
+            showStatus('dataStatus', 
+                'Current localStorage status:\n' + dataInfo.join('\n'), 
+                'info'
+            );
+        }
+
+        function selectiveCleanup() {
+            const selectedKeys = [];
+            
+            if (document.getElementById('inventoryData').checked) selectedKeys.push('bridgeInventoryData');
+            if (document.getElementById('inventoryLegacy').checked) selectedKeys.push('bridgeInventory');
+            if (document.getElementById('inventoryUpdate').checked) selectedKeys.push('bridge_inventory_update');
+            if (document.getElementById('mutations').checked) selectedKeys.push('bridgeMutations');
+            if (document.getElementById('pendingSync').checked) selectedKeys.push('bridgePendingSync');
+            if (document.getElementById('cache').checked) selectedKeys.push('bridge_inventory_data_cache');
+
+            let removedCount = 0;
+            selectedKeys.forEach(key => {
+                if (localStorage.getItem(key)) {
+                    localStorage.removeItem(key);
+                    removedCount++;
+                }
+            });
+
+            showStatus('selectiveStatus', 
+                `✅ Successfully removed ${removedCount} cache entries.`, 
+                'success'
+            );
+        }
+
+        function completeCleanup() {
+            if (!confirm('Are you sure you want to clear ALL inventory cache data? This cannot be undone!')) {
+                return;
+            }
+
+            let removedCount = 0;
+            inventoryKeys.forEach(key => {
+                if (localStorage.getItem(key)) {
+                    localStorage.removeItem(key);
+                    removedCount++;
+                }
+            });
+
+            showStatus('completeStatus', 
+                `✅ Successfully cleared ${removedCount} cache entries. The page will reload in 2 seconds.`, 
+                'success'
+            );
+
+            setTimeout(() => {
+                location.reload();
+            }, 2000);
+        }
+
+        function reloadPage() {
+            showStatus('completeStatus', '🔄 Reloading page...', 'info');
+            setTimeout(() => {
+                location.reload();
+            }, 1000);
+        }
+
+        function verifyCleanup() {
+            let cleanCount = 0;
+            let totalKeys = inventoryKeys.length;
+            
+            inventoryKeys.forEach(key => {
+                if (!localStorage.getItem(key)) {
+                    cleanCount++;
+                }
+            });
+
+            if (cleanCount === totalKeys) {
+                showStatus('verifyStatus', 
+                    '✅ All inventory cache data has been successfully cleared!', 
+                    'success'
+                );
+            } else {
+                showStatus('verifyStatus', 
+                    `⚠️ ${cleanCount}/${totalKeys} cache entries cleared. Some data may still exist.`, 
+                    'error'
+                );
+            }
+        }
+
+        // Auto-check data on page load
+        window.onload = function() {
+            setTimeout(checkCurrentData, 500);
+        };
+    </script>
+</body>
+</html>

@@ -50,7 +50,7 @@ db.serialize(() => {
       created_at TEXT,
       updated_at TEXT,
       -- Inventory management fields
-      no_pengajuan TEXT,
+      no_dokumen TEXT,
       no_peijinan_bea_cukai TEXT,
       kode_barang TEXT,
       nama_barang TEXT,
@@ -125,7 +125,7 @@ db.serialize(() => {
 
   // Add new columns to existing movements table
   addColumnIfNotExists('movements', 'updated_at', 'TEXT');
-  addColumnIfNotExists('movements', 'no_pengajuan', 'TEXT');
+  addColumnIfNotExists('movements', 'no_dokumen', 'TEXT');
   addColumnIfNotExists('movements', 'no_peijinan_bea_cukai', 'TEXT');
   addColumnIfNotExists('movements', 'kode_barang', 'TEXT');
   addColumnIfNotExists('movements', 'nama_barang', 'TEXT');
@@ -149,6 +149,7 @@ db.serialize(() => {
   addColumnIfNotExists('movements', 'country_of_origin', 'TEXT');
   addColumnIfNotExists('movements', 'fob_value', 'REAL DEFAULT 0');
   addColumnIfNotExists('movements', 'cif_value', 'REAL DEFAULT 0');
+  addColumnIfNotExists('movements', 'lokasi', 'TEXT');
   addColumnIfNotExists('movements', 'pemilik', 'TEXT');
   addColumnIfNotExists('movements', 'notes', 'TEXT');
 

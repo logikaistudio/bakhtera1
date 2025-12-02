@@ -67,29 +67,29 @@ const unifiedInventoryService = {
     }
   },
 
-  // Generate unique submission number
-  generateNoPengajuan() {
+  // Generate unique document number
+  generateNoDokumen() {
     const existing = this._getAllData();
     const year = new Date().getFullYear().toString().slice(-2);
     const month = (new Date().getMonth() + 1).toString().padStart(2, '0');
     const date = new Date().getDate().toString().padStart(2, '0');
-    
+
     let sequence = 1;
     const todayPrefix = `BBR-${year}${month}${date}`;
-    
+
     // Find highest sequence for today
-    const todayEntries = existing.filter(item => 
-      item.no_pengajuan && item.no_pengajuan.startsWith(todayPrefix)
+    const todayEntries = existing.filter(item =>
+      item.no_dokumen && item.no_dokumen.startsWith(todayPrefix)
     );
-    
+
     if (todayEntries.length > 0) {
       const sequences = todayEntries.map(item => {
-        const parts = item.no_pengajuan.split('-');
+        const parts = item.no_dokumen.split('-');
         return parts.length > 2 ? parseInt(parts[2]) || 0 : 0;
       });
       sequence = Math.max(...sequences) + 1;
     }
-    
+
     return `${todayPrefix}${sequence.toString().padStart(4, '0')}`;
   },
 
@@ -136,7 +136,7 @@ const unifiedInventoryService = {
       
       const newItem = {
         id: `UNI-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-        no_pengajuan: this.generateNoPengajuan(),
+        no_dokumen: this.generateNoDokumen(),
         createdAt: now,
         updatedAt: now,
         
@@ -422,7 +422,7 @@ const unifiedInventoryService = {
       .slice(0, 10)
       .map(item => ({
         id: item.id,
-        no_pengajuan: item.no_pengajuan,
+        no_dokumen: item.no_dokumen,
         nama_barang: item.nama_barang,
         lastActivity: item.activity_history[item.activity_history.length - 1]
       }));
@@ -566,6 +566,40 @@ const unifiedInventoryService = {
       return true;
     } catch (error) {
       console.error('Error adding PIC:', error);
+      return false;
+    }
+  },
+
+  // Comprehensive data clearing
+  clearAllData() {
+    try {
+      console.log('🗑️ Clearing all unified inventory data...');
+      
+      // Clear the main unified inventory storage
+      localStorage.removeItem(UNIFIED_INVENTORY_KEY);
+      
+      // Clear related inventory storage keys
+      const inventoryKeys = [
+        'bridgeInventoryData',
+        'bridgeInventory', 
+        'bridge_inventory_update',
+        'bridgeMutations',
+        'bridgePendingSync',
+        'bridge_inventory_data_cache'
+      ];
+      
+      inventoryKeys.forEach(key => {
+        const currentValue = localStorage.getItem(key);
+        if (currentValue) {
+          console.log(`🗑️ Clearing localStorage key: ${key}`);
+          localStorage.removeItem(key);
+        }
+      });
+      
+      console.log('✅ All unified inventory data cleared successfully');
+      return true;
+    } catch (error) {
+      console.error('❌ Error clearing unified inventory data:', error);
       return false;
     }
   }

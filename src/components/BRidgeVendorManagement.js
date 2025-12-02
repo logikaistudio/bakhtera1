@@ -896,64 +896,72 @@ const BRidgeVendorManagement = ({ onNotification }) => {
         </Box>
       </Box>
 
-      {/* Filters */}
-      <Grid container spacing={2} sx={{ mb: 3 }}>
-        <Grid item xs={12} md={4}>
-          <TextField
-            fullWidth
-            label="Search vendors..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            InputProps={{
-              startAdornment: <SearchIcon sx={{ mr: 1, color: 'text.secondary' }} />,
-            }}
-          />
+      {/* Filters Section */}
+      <Box sx={{ mb: 6 }}>
+        <Grid container spacing={3}>
+          <Grid item xs={12} md={4}>
+            <TextField
+              fullWidth
+              label="Search vendors..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              InputProps={{
+                startAdornment: <SearchIcon sx={{ mr: 1, color: 'text.secondary' }} />,
+              }}
+            />
+          </Grid>
+          <Grid item xs={12} md={4}>
+            <FormControl fullWidth>
+              <InputLabel>Filter by Status</InputLabel>
+              <Select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                label="Filter by Status"
+              >
+                <MenuItem value="all">All Status</MenuItem>
+                <MenuItem value="Active">Active</MenuItem>
+                <MenuItem value="Inactive">Inactive</MenuItem>
+                <MenuItem value="Suspended">Suspended</MenuItem>
+                <MenuItem value="Pending">Pending</MenuItem>
+                <MenuItem value="VIP">VIP</MenuItem>
+              </Select>
+            </FormControl>
+          </Grid>
+          <Grid item xs={12} md={4}>
+            <FormControl fullWidth>
+              <InputLabel>Filter by Service Type</InputLabel>
+              <Select
+                value={serviceFilter}
+                onChange={(e) => setServiceFilter(e.target.value)}
+                label="Filter by Service Type"
+              >
+                <MenuItem value="all">All Services</MenuItem>
+                {getUniqueServiceTypes().map(service => (
+                  <MenuItem key={service} value={service}>{service}</MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          </Grid>
         </Grid>
-        <Grid item xs={12} md={4}>
-          <FormControl fullWidth>
-            <InputLabel>Filter by Status</InputLabel>
-            <Select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              label="Filter by Status"
-            >
-              <MenuItem value="all">All Status</MenuItem>
-              <MenuItem value="Active">Active</MenuItem>
-              <MenuItem value="Inactive">Inactive</MenuItem>
-              <MenuItem value="Suspended">Suspended</MenuItem>
-              <MenuItem value="Pending">Pending</MenuItem>
-              <MenuItem value="VIP">VIP</MenuItem>
-            </Select>
-          </FormControl>
-        </Grid>
-        <Grid item xs={12} md={4}>
-          <FormControl fullWidth>
-            <InputLabel>Filter by Service Type</InputLabel>
-            <Select
-              value={serviceFilter}
-              onChange={(e) => setServiceFilter(e.target.value)}
-              label="Filter by Service Type"
-            >
-              <MenuItem value="all">All Services</MenuItem>
-              {getUniqueServiceTypes().map(service => (
-                <MenuItem key={service} value={service}>{service}</MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-        </Grid>
-      </Grid>
+      </Box>
 
-      <Grid container spacing={3} sx={{ mb: 3 }}>
-        <Grid item xs={12} md={4}>
-          <BridgeStatCard title="Total Vendors" value={vendors.length} gradient="linear-gradient(135deg, #1976d2 0%, #42a5f5 100%)" />
+      {/* VCard Statistics Section - Separated with extra spacing */}
+      <Box sx={{ mb: 8, mt: 6, p: 3, backgroundColor: '#f8f9fa', borderRadius: 2 }}>
+        <Typography variant="h6" sx={{ mb: 3, textAlign: 'center', color: '#1976d2' }}>
+          📊 Vendor Statistics Overview
+        </Typography>
+        <Grid container spacing={4}>
+          <Grid item xs={12} md={4}>
+            <BridgeStatCard title="Total Vendors" value={vendors.length} gradient="linear-gradient(135deg, #1976d2 0%, #42a5f5 100%)" />
+          </Grid>
+          <Grid item xs={12} md={4}>
+            <BridgeStatCard title="Active Vendors" value={vendors.filter(v => v.status === 'Active').length} gradient="linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)" />
+          </Grid>
+          <Grid item xs={12} md={4}>
+            <BridgeStatCard title="Service Types" value={getUniqueServiceTypes().length} gradient="linear-gradient(135deg, #f093fb 0%, #f5576c 100%)" />
+          </Grid>
         </Grid>
-        <Grid item xs={12} md={4}>
-          <BridgeStatCard title="Active Vendors" value={vendors.filter(v => v.status === 'Active').length} gradient="linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)" />
-        </Grid>
-        <Grid item xs={12} md={4}>
-          <BridgeStatCard title="Service Types" value={getUniqueServiceTypes().length} gradient="linear-gradient(135deg, #f093fb 0%, #f5576c 100%)" />
-        </Grid>
-      </Grid>
+      </Box>
 
       {/* Vendor Table */}
       <Paper sx={{ mb: 3, boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}>

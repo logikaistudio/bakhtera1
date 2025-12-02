@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Layout Inventory Management</title>
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            margin: 20px; 
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #1976d2;
+            border-bottom: 3px solid #1976d2;
+            padding-bottom: 10px;
+        }
+        h2 {
+            margin-top: 30px;
+            padding: 10px;
+            border-radius: 4px;
+        }
+        .inventory-table {
+            background: #e3f2fd;
+            border: 1px solid #1976d2;
+        }
+        .masuk-table {
+            background: #e8f5e8;
+            border: 1px solid #4caf50;
+        }
+        .keluar-table {
+            background: #fff3e0;
+            border: 1px solid #ff9800;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 12px 8px;
+            text-align: left;
+            font-size: 14px;
+        }
+        th {
+            font-weight: bold;
+            text-align: center;
+        }
+        .status-chip {
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: bold;
+            color: white;
+        }
+        .status-warehouse { background: #2196f3; }
+        .status-exit { background: #4caf50; }
+        .status-event { background: #ff9800; }
+        .highlight {
+            background-color: #fffde7 !important;
+        }
+        .empty-state {
+            text-align: center;
+            color: #666;
+            font-style: italic;
+            background-color: #f5f5f5;
+        }
+        .stats {
+            display: flex;
+            gap: 15px;
+            margin: 20px 0;
+        }
+        .stat-card {
+            flex: 1;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+            color: white;
+            font-weight: bold;
+        }
+        .stat-blue { background: linear-gradient(135deg, #1976d2 0%, #42a5f5 100%); }
+        .stat-purple { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); }
+        .stat-cyan { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); }
+        .stat-green { background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%); }
+        .btn-refresh {
+            background: #1976d2;
+            color: white;
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-left: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📊 Inventory Management</h1>
+        <button class="btn-refresh" onclick="location.reload()">🔄 Refresh</button>
+        
+        <!-- Statistics Cards -->
+        <div class="stats">
+            <div class="stat-card stat-blue">Total Items<br>5</div>
+            <div class="stat-card stat-purple">Warehouse<br>2</div>
+            <div class="stat-card stat-cyan">Exit<br>2</div>
+            <div class="stat-card stat-green">Event<br>1</div>
+        </div>
+
+        <!-- Search Bar -->
+        <div style="margin: 20px 0;">
+            <input type="text" placeholder="Search AWB, BL Number, or Shipper..." 
+                   style="width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px;">
+        </div>
+
+        <!-- Main Inventory Table -->
+        <h2 class="inventory-table">📋 List Inventory</h2>
+        <table>
+            <thead>
+                <tr style="background-color: #1976d2; color: white;">
+                    <th>No. Dokumen</th>
+                    <th>AWB/BL Number</th>
+                    <th>Shipper</th>
+                    <th>Lokasi</th>
+                    <th>Status</th>
+                    <th>Tanggal</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr class="highlight">
+                    <td>WH-001</td>
+                    <td>AWB001 / BL-001</td>
+                    <td>PT Test Indonesia</td>
+                    <td>Jakarta</td>
+                    <td><span class="status-chip status-warehouse">Masuk Warehouse</span></td>
+                    <td>01/12/2024</td>
+                    <td><button style="background: #1976d2; color: white; border: none; padding: 4px 8px; border-radius: 4px;">👁️</button></td>
+                </tr>
+                <tr class="highlight">
+                    <td>WH-002</td>
+                    <td>AWB002 / BL-002</td>
+                    <td>PT Export Jaya</td>
+                    <td>Surabaya</td>
+                    <td><span class="status-chip status-exit">Exit</span></td>
+                    <td>01/12/2024</td>
+                    <td><button style="background: #1976d2; color: white; border: none; padding: 4px 8px; border-radius: 4px;">👁️</button></td>
+                </tr>
+                <tr class="highlight">
+                    <td>WH-003</td>
+                    <td>AWB003 / -</td>
+                    <td>PT Import Makmur</td>
+                    <td>Bandung</td>
+                    <td><span class="status-chip status-event">Event</span></td>
+                    <td>01/12/2024</td>
+                    <td><button style="background: #1976d2; color: white; border: none; padding: 4px 8px; border-radius: 4px;">👁️</button></td>
+                </tr>
+                <tr class="highlight">
+                    <td>WH-004</td>
+                    <td>AWB004 / BL-004</td>
+                    <td>PT Global Trade</td>
+                    <td>Jakarta</td>
+                    <td><span class="status-chip status-warehouse">Masuk Warehouse</span></td>
+                    <td>30/11/2024</td>
+                    <td><button style="background: #1976d2; color: white; border: none; padding: 4px 8px; border-radius: 4px;">👁️</button></td>
+                </tr>
+                <tr class="highlight">
+                    <td>WH-005</td>
+                    <td>AWB005 / BL-005</td>
+                    <td>PT Export Success</td>
+                    <td>Medan</td>
+                    <td><span class="status-chip status-exit">Exit</span></td>
+                    <td>30/11/2024</td>
+                    <td><button style="background: #1976d2; color: white; border: none; padding: 4px 8px; border-radius: 4px;">👁️</button></td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- Barang Masuk Table -->
+        <h2 class="masuk-table">📥 Barang Masuk</h2>
+        <table>
+            <thead>
+                <tr style="background-color: #4caf50; color: white;">
+                    <th>No. Dokumen</th>
+                    <th>Tanggal Masuk & Jam</th>
+                    <th>Lokasi Asal</th>
+                    <th>Jenis BC</th>
+                    <th>Status</th>
+                    <th>Quantity</th>
+                    <th>Dimensi</th>
+                    <th>Berat</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>WH-001</td>
+                    <td>01/12/2024, 10:30</td>
+                    <td>Singapore</td>
+                    <td>BC 2.3</td>
+                    <td><span class="status-chip status-warehouse">Masuk Warehouse</span></td>
+                    <td>100</td>
+                    <td>120x80x60 cm</td>
+                    <td>150 kg</td>
+                    <td><button style="background: #4caf50; color: white; border: none; padding: 4px 8px; border-radius: 4px;">👁️</button></td>
+                </tr>
+                <tr>
+                    <td>WH-004</td>
+                    <td>30/11/2024, 14:20</td>
+                    <td>Malaysia</td>
+                    <td>BC 2.3</td>
+                    <td><span class="status-chip status-warehouse">Masuk Warehouse</span></td>
+                    <td>200</td>
+                    <td>150x100x80 cm</td>
+                    <td>300 kg</td>
+                    <td><button style="background: #4caf50; color: white; border: none; padding: 4px 8px; border-radius: 4px;">👁️</button></td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- Barang Keluar Table -->
+        <h2 class="keluar-table">📤 Barang Keluar</h2>
+        <table>
+            <thead>
+                <tr style="background-color: #ff9800; color: white;">
+                    <th>No. Dokumen</th>
+                    <th>Tanggal Keluar & Jam</th>
+                    <th>Lokasi Tujuan</th>
+                    <th>Jenis BC</th>
+                    <th>Status</th>
+                    <th>Quantity</th>
+                    <th>Dimensi</th>
+                    <th>Berat</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>WH-002</td>
+                    <td>01/12/2024, 16:45</td>
+                    <td>Jakarta</td>
+                    <td>BC 2.5</td>
+                    <td><span class="status-chip status-exit">Exit</span></td>
+                    <td>50</td>
+                    <td>100x60x40 cm</td>
+                    <td>75 kg</td>
+                    <td><button style="background: #ff9800; color: white; border: none; padding: 4px 8px; border-radius: 4px;">👁️</button></td>
+                </tr>
+                <tr>
+                    <td>WH-005</td>
+                    <td>30/11/2024, 09:15</td>
+                    <td>Surabaya</td>
+                    <td>BC 2.5</td>
+                    <td><span class="status-chip status-exit">Exit</span></td>
+                    <td>150</td>
+                    <td>120x90x60 cm</td>
+                    <td>200 kg</td>
+                    <td><button style="background: #ff9800; color: white; border: none; padding: 4px 8px; border-radius: 4px;">👁️</button></td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div style="margin-top: 30px; padding: 20px; background: #e8f5e8; border-radius: 8px;">
+            <h3>✅ Layout Update Summary:</h3>
+            <ul>
+                <li><strong>Tabel Inventory Utama:</strong> Menampilkan semua data dalam format ringkas dengan kolom AWB/BL gabungan</li>
+                <li><strong>Tabel Barang Masuk:</strong> Filter status "Inventory/Warehouse" dengan tema hijau</li>
+                <li><strong>Tabel Barang Keluar:</strong> Filter status "Exit" dengan tema orange</li>
+                <li><strong>Search Function:</strong> Mencari di semua tabel secara bersamaan</li>
+                <li><strong>Statistics Cards:</strong> Menampilkan jumlah total per kategori</li>
+                <li><strong>Responsive Design:</strong> Layout yang mobile-friendly</li>
+            </ul>
+        </div>
+    </div>
+</body>
+</html>

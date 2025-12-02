@@ -627,4 +627,34 @@ router.get('/inventory/aggregations/mutasi', (req, res) => {
   res.json({ ok: true, rows, summary: { totalRows: rows.length, totalInbound: rows.reduce((s, r) => s + r.inbound, 0), totalOutbound: rows.reduce((s, r) => s + r.outbound, 0) } });
 });
 
+// DELETE /api/inventory/clear-all - Clear all inventory data from database
+router.delete('/inventory/clear-all', (req, res) => {
+  try {
+    const store = db.getData();
+    
+    // Clear all inventory-related data arrays
+    store.inventory = [];
+    store.movements = [];
+    store.items = [];
+    store.stock_opname = [];
+    
+    // Save the empty data
+    db.saveData(store);
+    
+    console.log('🗑️ All inventory data cleared from database');
+    res.json({ 
+      ok: true, 
+      message: 'All inventory data cleared successfully',
+      timestamp: new Date().toISOString()
+    });
+  } catch (err) {
+    console.error('Error clearing inventory data:', err);
+    res.status(500).json({ 
+      ok: false, 
+      message: 'Failed to clear inventory data: ' + err.message,
+      timestamp: new Date().toISOString()
+    });
+  }
+});
+
 module.exports = router;

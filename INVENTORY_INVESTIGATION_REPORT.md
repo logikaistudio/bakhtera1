@@ -102,7 +102,7 @@ GET ${LOCAL_API}/api/inventory
 #### Fixed Data Structure (Lines 100-109)
 ```javascript
 const [fixedData, setFixedData] = useState({
-  no_pengajuan: '',
+  no_dokumen: '',
   awb: '',
   bl: '',
   no_peijinan_bea_cukai: '',

@@ -61,6 +61,7 @@ import notificationService from '../services/notificationService';
 import warehouseDataService from '../services/warehouseDataService';
 import { formatCurrency, formatNumber } from '../services/currencyUtils';
 import { BRIDGE_STYLES, BRIDGE_TYPOGRAPHY } from '../styles/bridgeStyles';
+import BridgeStatCard from './BridgeStatCard';
 
 // Integrated Finance for B-ridge
 const BRidgeAccountingLedger = ({ onNotification }) => {

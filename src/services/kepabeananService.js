@@ -119,19 +119,31 @@ export async function migrateBridgeInventory(payload = []) {
   return res.json();
 }
 
-export default { 
-  fetchInbound, 
-  fetchOutbound, 
-  fetchItems, 
-  createItem, 
-  createMovement, 
-  updateMovement, 
-  deleteMovement, 
-  fetchInventoryMovements, 
-  fetchLocations, 
-  createLocation, 
-  fetchMutasiAggregation, 
-  fetchWip, 
-  fetchMutasiBahan, 
-  migrateBridgeInventory 
+export async function fetchRejectData(filters = {}) {
+  const qs = new URLSearchParams();
+  if (filters.startDate) qs.set('start', filters.startDate);
+  if (filters.endDate) qs.set('end', filters.endDate);
+  if (filters.rejectType) qs.set('type', filters.rejectType);
+  const url = `${API_BASE}/kepabeanan/reports/reject?${qs.toString()}`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('Fetch reject data failed');
+  return res.json();
+}
+
+export default {
+  fetchInbound,
+  fetchOutbound,
+  fetchItems,
+  createItem,
+  createMovement,
+  updateMovement,
+  deleteMovement,
+  fetchInventoryMovements,
+  fetchLocations,
+  createLocation,
+  fetchMutasiAggregation,
+  fetchWip,
+  fetchMutasiBahan,
+  migrateBridgeInventory,
+  fetchRejectData
 };

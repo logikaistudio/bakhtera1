@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Box,
   Paper,
@@ -16,20 +16,29 @@ import {
   CardContent,
   Alert,
   CircularProgress,
+  Chip,
+  MenuItem,
 } from '@mui/material';
 import {
   Download as DownloadIcon,
   Search as SearchIcon,
+  FilterList as FilterIcon,
+  ErrorOutline as RejectIcon,
+  Warning as WarningIcon,
+  Assessment as AssessmentIcon,
+  TrendingDown as TrendingDownIcon,
+  Sync as SyncIcon,
 } from '@mui/icons-material';
-import BRidgeKepabeananLayout from '../BRidgeKepabeananLayout';
-import { fetchMutasiAggregation } from '../../services/kepabeananService';
+import BRidgeKepabeananLayout, { kepabeananModernStyles } from '../BRidgeKepabeananLayout';
+import { fetchRejectData } from '../../services/kepabeananService';
 
 export default function RejectReport() {
-  const [filters, setFilters] = useState({ startDate: '', endDate: '', item: '' });
+  const [filters, setFilters] = useState({ startDate: '', endDate: '', rejectType: '' });
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [summary, setSummary] = useState(null);
+  const [dataSource, setDataSource] = useState('api'); // 'api' or 'bridge'
 
   useEffect(() => {
     const now = new Date();
@@ -40,17 +49,146 @@ export default function RejectReport() {
     // eslint-disable-next-line
   }, []);
 
+  // Load data from Bridge inventory and Warehouse (localStorage fallback)
+  const loadFromBridgeInventory = useCallback(() => {
+    try {
+      const bridgeData = localStorage.getItem('bridgeInventoryData') || localStorage.getItem('bridgeInventory');
+      const warehouseRaw = localStorage.getItem('warehouseData');
+      
+      // Parse warehouse data for cross-reference
+      let warehouseMap = {};
+      if (warehouseRaw) {
+        try {
+          const warehouseData = JSON.parse(warehouseRaw);
+          const consignments = warehouseData.consignments || [];
+          consignments.forEach(wh => {
+            // Index by id, awbNumber, and blNumber for quick lookup
+            if (wh.id) warehouseMap[wh.id] = wh;
+            if (wh.awbNumber) warehouseMap[`awb_${wh.awbNumber}`] = wh;
+            if (wh.blNumber) warehouseMap[`bl_${wh.blNumber}`] = wh;
+          });
+        } catch (e) {
+          console.warn('Failed to parse warehouse data:', e);
+        }
+      }
+      
+      // Helper to find matching warehouse entry
+      const findWarehouseEntry = (item) => {
+        if (item.warehouseId && warehouseMap[item.warehouseId]) {
+          return warehouseMap[item.warehouseId];
+        }
+        if (item.awb && warehouseMap[`awb_${item.awb}`]) {
+          return warehouseMap[`awb_${item.awb}`];
+        }
+        if (item.bl && warehouseMap[`bl_${item.bl}`]) {
+          return warehouseMap[`bl_${item.bl}`];
+        }
+        return null;
+      };
+      
+      if (bridgeData) {
+        const inventory = JSON.parse(bridgeData);
+        // Filter for reject items (items with reject status or related mutations)
+        const rejectItems = inventory.filter(item => {
+          const isReject = item.status_barang?.toLowerCase().includes('reject') ||
+                          item.mutationHistory?.some(m => 
+                            m.jenis === 'Reject' || 
+                            m.jenis === 'Scrap' || 
+                            m.jenis === 'Return'
+                          ) ||
+                          item.reject_reason ||
+                          item.reject_type;
+          
+          // Apply date filter if set
+          if (filters.startDate && item.tanggal_status) {
+            if (new Date(item.tanggal_status) < new Date(filters.startDate)) return false;
+          }
+          if (filters.endDate && item.tanggal_status) {
+            if (new Date(item.tanggal_status) > new Date(filters.endDate)) return false;
+          }
+          
+          // Apply reject type filter if set
+          if (filters.rejectType && item.reject_type) {
+            if (item.reject_type.toLowerCase() !== filters.rejectType.toLowerCase()) return false;
+          }
+          
+          return isReject;
+        });
+        
+        // Map to report format with warehouse data enrichment
+        const mappedRows = rejectItems.map((item, idx) => {
+          // Find matching warehouse entry for enrichment
+          const whEntry = findWarehouseEntry(item);
+          
+          return {
+            date: item.tanggal_status || whEntry?.tanggalMasuk || '-',
+            reject_no: `RJT-${String(idx + 1).padStart(4, '0')}`,
+            item_code: item.kode_barang || '-',
+            // Priority: inventory nama_barang -> inventory namaBarang -> warehouse namaBarang -> keterangan
+            item_name: item.nama_barang || item.namaBarang || whEntry?.namaBarang || whEntry?.keterangan || '-',
+            quantity: Number(item.quantity) || Number(item.jumlah_sisa) || 0,
+            unit: item.unit || item.satuan || 'PCS',
+            reject_reason: item.reject_reason || item.mutationHistory?.find(m => 
+              m.jenis === 'Reject' || m.jenis === 'Scrap'
+            )?.keterangan || 'Quality issue',
+            reject_type: item.reject_type || item.mutationHistory?.find(m => 
+              m.jenis === 'Reject' || m.jenis === 'Scrap'
+            )?.jenis || 'Quality',
+            disposition: item.disposition || 'Pending',
+            notes: item.notes || '-',
+          };
+        });
+        
+        // Calculate summary
+        const totalReject = mappedRows.length;
+        const totalQuantity = mappedRows.reduce((sum, r) => sum + (r.quantity || 0), 0);
+        const byType = {};
+        mappedRows.forEach(r => {
+          const type = r.reject_type || 'Unknown';
+          byType[type] = (byType[type] || 0) + 1;
+        });
+        
+        setRows(mappedRows);
+        setSummary({
+          total: totalReject,
+          totalQuantity,
+          byType,
+        });
+        setDataSource('bridge');
+        return true;
+      }
+    } catch (e) {
+      console.warn('Failed to load from Bridge inventory:', e);
+    }
+    return false;
+  }, [filters]);
+
   async function handleSearch() {
     setLoading(true);
     setError('');
     try {
-      const resp = await fetchMutasiAggregation('reject', filters);
-      setRows(resp.rows || []);
-      setSummary(resp.summary || null);
+      const resp = await fetchRejectData(filters);
+      if (resp.rows && resp.rows.length > 0) {
+        setRows(resp.rows || []);
+        setSummary(resp.summary || null);
+        setDataSource('api');
+      } else {
+        // Fallback to Bridge inventory data
+        const loaded = loadFromBridgeInventory();
+        if (!loaded) {
+          setRows([]);
+          setSummary(null);
+        }
+      }
     } catch (e) {
-      setError(e.message || 'Error fetching data');
-      setRows([]);
-      setSummary(null);
+      console.warn('API fetch failed, using Bridge inventory:', e);
+      // Fallback to Bridge inventory data
+      const loaded = loadFromBridgeInventory();
+      if (!loaded) {
+        setError('Data tidak ditemukan. Pastikan ada data di Bridge Inventory.');
+        setRows([]);
+        setSummary(null);
+      }
     } finally {
       setLoading(false);
     }
@@ -58,20 +196,19 @@ export default function RejectReport() {
 
   function exportCSV() {
     if (!rows || rows.length === 0) return;
-    const headers = ['No', 'Kode Barang', 'Nama Barang', 'Satuan', 'Saldo Awal', 'Pemasukan', 'Pengeluaran', 'Penyesuaian', 'Saldo Buku', 'Stock Opname', 'Selisih', 'Keterangan'];
+    const headers = ['No', 'Tanggal', 'No. Reject', 'Kode Barang', 'Nama Barang', 'Jumlah', 'Satuan', 'Alasan Reject', 'Tipe', 'Disposisi', 'Keterangan'];
     const lines = rows.map((r, idx) =>
       [
         idx + 1,
+        r.date,
+        r.reject_no,
         r.item_code,
         r.item_name,
+        r.quantity || 0,
         r.unit,
-        r.opening_balance || 0,
-        r.inbound || 0,
-        r.outbound || 0,
-        r.adjustment || 0,
-        r.book_balance || 0,
-        r.physical_opname || 0,
-        r.variance || 0,
+        r.reject_reason,
+        r.reject_type,
+        r.disposition,
         r.notes || ''
       ]
         .map(v => csvSafe(String(v || '')))
@@ -94,31 +231,116 @@ export default function RejectReport() {
     return v;
   }
 
+  // Calculate aggregated stats from rows
+  const stats = React.useMemo(() => {
+    if (!rows || rows.length === 0) return null;
+    const byType = {};
+    rows.forEach(r => {
+      const type = r.reject_type || 'Unknown';
+      byType[type] = (byType[type] || 0) + 1;
+    });
+    const totalQty = rows.reduce((sum, r) => sum + (r.quantity || 0), 0);
+    return {
+      total: rows.length,
+      totalQuantity: totalQty,
+      byType,
+    };
+  }, [rows]);
+
+  const getDispositionColor = (disposition) => {
+    switch (disposition) {
+      case 'Rework': return '#2196f3';
+      case 'Scrap': return '#f44336';
+      case 'Return to Supplier': return '#ff9800';
+      case 'Downgrade': return '#9c27b0';
+      default: return '#9e9e9e';
+    }
+  };
+
+  const getDispositionBgColor = (disposition) => {
+    switch (disposition) {
+      case 'Rework': return 'rgba(33, 150, 243, 0.1)';
+      case 'Scrap': return 'rgba(244, 67, 54, 0.1)';
+      case 'Return to Supplier': return 'rgba(255, 152, 0, 0.1)';
+      case 'Downgrade': return 'rgba(156, 39, 176, 0.1)';
+      default: return 'rgba(158, 158, 158, 0.1)';
+    }
+  };
+
+  const rejectTypes = [
+    { value: '', label: 'Semua Tipe' },
+    { value: 'Material', label: 'Material' },
+    { value: 'Process', label: 'Process' },
+    { value: 'Quality', label: 'Quality' },
+    { value: 'Handling', label: 'Handling' },
+  ];
+
+  // Listen for Bridge inventory updates
+  useEffect(() => {
+    const handleInventoryUpdate = () => {
+      console.log('📊 RejectReport: Bridge inventory updated, refreshing...');
+      loadFromBridgeInventory();
+    };
+
+    const handleStorageChange = (event) => {
+      if (event.key === 'bridgeInventoryData' || event.key === 'bridgeInventory') {
+        console.log('📊 RejectReport: Storage changed, refreshing...');
+        loadFromBridgeInventory();
+      }
+    };
+
+    window.addEventListener('inventoryUpdate', handleInventoryUpdate);
+    window.addEventListener('warehouseInventorySync', handleInventoryUpdate);
+    window.addEventListener('storage', handleStorageChange);
+
+    return () => {
+      window.removeEventListener('inventoryUpdate', handleInventoryUpdate);
+      window.removeEventListener('warehouseInventorySync', handleInventoryUpdate);
+      window.removeEventListener('storage', handleStorageChange);
+    };
+  }, [loadFromBridgeInventory]);
+
   return (
     <BRidgeKepabeananLayout
-      title="Laporan Barang Reject/Scrap"
-      subtitle="Laporan Pertanggungjawaban Barang Reject, Cacat, dan Scrap dengan Alasan dan Disposisi"
-      breadcrumbs={['Portal Kepabeanan', 'Barang Reject']}
+      title="Laporan Barang Reject"
+      subtitle="Tracking Barang Reject/Tidak Sesuai Standar dan Disposisinya"
+      breadcrumbs={['Portal Kepabeanan', 'Reject Report']}
       actions={
-        <Box sx={{ display: 'flex', gap: 1 }}>
+        <Box sx={{ display: 'flex', gap: 1.5 }}>
           <Button
-            variant="outlined"
-            color="inherit"
+            variant="contained"
             startIcon={<DownloadIcon />}
             onClick={exportCSV}
             disabled={!rows.length}
-            sx={{ color: 'white', borderColor: 'rgba(255, 255, 255, 0.5)' }}
+            sx={kepabeananModernStyles.exportButtonContained}
           >
             Export CSV
           </Button>
         </Box>
       }
     >
-      <Paper elevation={1} sx={{ p: 2.5, mb: 3, backgroundColor: 'white' }}>
-        <Typography variant="h6" sx={{ mb: 2, fontWeight: 'bold', color: '#1976d2' }}>
-          Filter Data
-        </Typography>
-        <Grid container spacing={2}>
+      {/* Modern Filter Card */}
+      <Card sx={kepabeananModernStyles.filterCard}>
+        <Box sx={{
+          ...kepabeananModernStyles.filterCardHeader,
+          borderImage: 'linear-gradient(90deg, #f44336, #ef5350, transparent) 1',
+        }}>
+          <Box sx={{
+            ...kepabeananModernStyles.filterIconBox,
+            background: 'linear-gradient(135deg, #f44336 0%, #ef5350 100%)',
+          }}>
+            <FilterIcon sx={{ color: 'white', fontSize: 22 }} />
+          </Box>
+          <Box>
+            <Typography variant="h6" sx={kepabeananModernStyles.filterTitle}>
+              Filter Data
+            </Typography>
+            <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+              Tentukan periode dan kriteria pencarian barang reject
+            </Typography>
+          </Box>
+        </Box>
+        <Grid container spacing={2.5}>
           <Grid item xs={12} sm={6} md={3}>
             <TextField
               fullWidth
@@ -128,6 +350,7 @@ export default function RejectReport() {
               onChange={(e) => setFilters({ ...filters, startDate: e.target.value })}
               InputLabelProps={{ shrink: true }}
               size="small"
+              sx={kepabeananModernStyles.textField}
             />
           </Grid>
           <Grid item xs={12} sm={6} md={3}>
@@ -139,111 +362,285 @@ export default function RejectReport() {
               onChange={(e) => setFilters({ ...filters, endDate: e.target.value })}
               InputLabelProps={{ shrink: true }}
               size="small"
+              sx={kepabeananModernStyles.textField}
             />
           </Grid>
           <Grid item xs={12} sm={6} md={3}>
             <TextField
               fullWidth
-              label="Kode/Nama Barang"
-              value={filters.item}
-              onChange={(e) => setFilters({ ...filters, item: e.target.value })}
-              placeholder="Cari..."
+              select
+              label="Tipe Reject"
+              value={filters.rejectType}
+              onChange={(e) => setFilters({ ...filters, rejectType: e.target.value })}
               size="small"
-            />
+              sx={kepabeananModernStyles.textField}
+            >
+              {rejectTypes.map(opt => (
+                <MenuItem key={opt.value} value={opt.value}>{opt.label}</MenuItem>
+              ))}
+            </TextField>
           </Grid>
           <Grid item xs={12} sm={6} md={3}>
             <Button
               fullWidth
               variant="contained"
-              color="primary"
               onClick={handleSearch}
               disabled={loading}
-              startIcon={loading ? <CircularProgress size={20} /> : <SearchIcon />}
-              sx={{ mt: 0.5 }}
+              startIcon={loading ? <CircularProgress size={18} color="inherit" /> : <SearchIcon />}
+              sx={{
+                ...kepabeananModernStyles.searchButton,
+                background: 'linear-gradient(135deg, #f44336 0%, #ef5350 100%)',
+                '&:hover': {
+                  background: 'linear-gradient(135deg, #d32f2f 0%, #f44336 100%)',
+                },
+              }}
             >
-              {loading ? 'Mencari...' : 'Cari'}
+              {loading ? 'Mencari...' : 'Cari Data'}
             </Button>
           </Grid>
         </Grid>
-      </Paper>
+      </Card>
 
-      {/* Error Section */}
+      {/* Error Alert */}
       {error && (
-        <Alert severity="error" sx={{ mb: 2 }}>
+        <Alert 
+          severity="error" 
+          sx={{ 
+            mb: 3, 
+            borderRadius: 2,
+            boxShadow: '0 4px 12px rgba(244, 67, 54, 0.15)',
+          }}
+        >
           {error}
         </Alert>
       )}
 
-      {summary && (
-        <Grid container spacing={2} sx={{ mb: 3 }}>
-          <Grid item xs={12}>
-            <Card elevation={0} sx={{ background: 'linear-gradient(135deg, #1976d2 0%, #42a5f5 100%)', color: 'white' }}>
-              <CardContent>
-                <Typography color="inherit" variant="body2" sx={{ opacity: 0.8 }}>
-                  Total Item Reject/Scrap
-                </Typography>
-                <Typography variant="h5" sx={{ fontWeight: 'bold', mt: 1 }}>
-                  {summary.totalRows || 0}
-                </Typography>
+      {/* Data Source Indicator */}
+      {dataSource === 'bridge' && rows.length > 0 && (
+        <Alert
+          severity="info"
+          icon={<SyncIcon />}
+          sx={{ mb: 2, borderRadius: 2 }}
+        >
+          Data ditampilkan dari Bridge Inventory (auto-sync aktif)
+        </Alert>
+      )}
+
+      {/* Modern Summary Cards */}
+      {stats && (
+        <Grid container spacing={2.5} sx={{ mb: 3 }}>
+          <Grid item xs={12} sm={6} md={3}>
+            <Card sx={kepabeananModernStyles.summaryCard('linear-gradient(135deg, #f44336 0%, #ef5350 100%)')}>
+              <CardContent sx={kepabeananModernStyles.summaryCardContent}>
+                <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
+                  <Box>
+                    <Typography sx={kepabeananModernStyles.summaryCardLabel}>
+                      Total Kejadian
+                    </Typography>
+                    <Typography sx={kepabeananModernStyles.summaryCardValue}>
+                      {stats.total}
+                    </Typography>
+                  </Box>
+                  <Box sx={{
+                    width: 44,
+                    height: 44,
+                    borderRadius: 2,
+                    bgcolor: 'rgba(255,255,255,0.2)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                    <RejectIcon sx={{ fontSize: 24 }} />
+                  </Box>
+                </Box>
+              </CardContent>
+            </Card>
+          </Grid>
+          <Grid item xs={12} sm={6} md={3}>
+            <Card sx={kepabeananModernStyles.summaryCard(kepabeananModernStyles.gradients.orange)}>
+              <CardContent sx={kepabeananModernStyles.summaryCardContent}>
+                <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
+                  <Box>
+                    <Typography sx={kepabeananModernStyles.summaryCardLabel}>
+                      Total Qty Reject
+                    </Typography>
+                    <Typography sx={kepabeananModernStyles.summaryCardValue}>
+                      {stats.totalQuantity.toLocaleString()}
+                    </Typography>
+                  </Box>
+                  <Box sx={{
+                    width: 44,
+                    height: 44,
+                    borderRadius: 2,
+                    bgcolor: 'rgba(255,255,255,0.2)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                    <TrendingDownIcon sx={{ fontSize: 24 }} />
+                  </Box>
+                </Box>
+              </CardContent>
+            </Card>
+          </Grid>
+          <Grid item xs={12} sm={6} md={3}>
+            <Card sx={kepabeananModernStyles.summaryCard(kepabeananModernStyles.gradients.purple)}>
+              <CardContent sx={kepabeananModernStyles.summaryCardContent}>
+                <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
+                  <Box>
+                    <Typography sx={kepabeananModernStyles.summaryCardLabel}>
+                      Tipe Berbeda
+                    </Typography>
+                    <Typography sx={kepabeananModernStyles.summaryCardValue}>
+                      {Object.keys(stats.byType).length}
+                    </Typography>
+                  </Box>
+                  <Box sx={{
+                    width: 44,
+                    height: 44,
+                    borderRadius: 2,
+                    bgcolor: 'rgba(255,255,255,0.2)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                    <AssessmentIcon sx={{ fontSize: 24 }} />
+                  </Box>
+                </Box>
+              </CardContent>
+            </Card>
+          </Grid>
+          <Grid item xs={12} sm={6} md={3}>
+            <Card sx={kepabeananModernStyles.summaryCard(kepabeananModernStyles.gradients.blue)}>
+              <CardContent sx={kepabeananModernStyles.summaryCardContent}>
+                <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
+                  <Box>
+                    <Typography sx={kepabeananModernStyles.summaryCardLabel}>
+                      Perlu Perhatian
+                    </Typography>
+                    <Typography sx={{ ...kepabeananModernStyles.summaryCardValue, fontSize: 24 }}>
+                      ⚠️ Review
+                    </Typography>
+                  </Box>
+                  <Box sx={{
+                    width: 44,
+                    height: 44,
+                    borderRadius: 2,
+                    bgcolor: 'rgba(255,255,255,0.2)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                    <WarningIcon sx={{ fontSize: 24 }} />
+                  </Box>
+                </Box>
               </CardContent>
             </Card>
           </Grid>
         </Grid>
       )}
 
-      <TableContainer component={Paper} elevation={1} sx={{ overflowX: 'auto' }}>
-        <Table sx={{ minWidth: 1300 }}>
+      {/* Modern Table */}
+      <TableContainer component={Paper} sx={{
+        ...kepabeananModernStyles.tableContainer,
+        overflowX: 'auto',
+        '& .MuiTable-root': {
+          tableLayout: 'auto',
+        }
+      }}>
+        <Table sx={{ minWidth: 1100 }}>
           <TableHead>
-            <TableRow sx={{ background: 'linear-gradient(135deg, #1976d2 0%, #42a5f5 100%)', color: 'white' }}>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2', width: 50, textAlign: 'center' }}>No</TableCell>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2', minWidth: 100 }}>Kode Barang</TableCell>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2', minWidth: 150 }}>Nama Barang</TableCell>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2', width: 80 }}>Satuan</TableCell>
-              <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2', minWidth: 100 }}>Saldo Awal</TableCell>
-              <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#4caf50', minWidth: 80 }}>Pemasukan</TableCell>
-              <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#f44336', minWidth: 80 }}>Pengeluaran</TableCell>
-              <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2', minWidth: 100 }}>Penyesuaian</TableCell>
-              <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#9c27b0', minWidth: 100 }}>Saldo Buku</TableCell>
-              <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#9c27b0', minWidth: 100 }}>Stock Opname</TableCell>
-              <TableCell align="right" sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2', minWidth: 80 }}>Selisih</TableCell>
-              <TableCell sx={{ fontWeight: 'bold', color: 'white', backgroundColor: '#1976d2', minWidth: 120 }}>Keterangan</TableCell>
+            <TableRow sx={{
+              background: 'linear-gradient(135deg, #f44336 0%, #ef5350 100%)',
+            }}>
+              <TableCell sx={{ ...kepabeananModernStyles.tableHeaderCell, width: 40, textAlign: 'center', fontSize: '0.65rem', py: 1.5 }}>No</TableCell>
+              <TableCell sx={{ ...kepabeananModernStyles.tableHeaderCell, minWidth: 80, fontSize: '0.65rem', py: 1.5 }}>Tanggal</TableCell>
+              <TableCell sx={{ ...kepabeananModernStyles.tableHeaderCell, minWidth: 90, fontSize: '0.65rem', py: 1.5 }}>No. Reject</TableCell>
+              <TableCell sx={{ ...kepabeananModernStyles.tableHeaderCell, minWidth: 80, fontSize: '0.65rem', py: 1.5 }}>Kode</TableCell>
+              <TableCell sx={{ ...kepabeananModernStyles.tableHeaderCell, minWidth: 110, fontSize: '0.65rem', py: 1.5 }}>Nama Barang</TableCell>
+              <TableCell sx={{ ...kepabeananModernStyles.tableHeaderCell, minWidth: 60, textAlign: 'right', fontSize: '0.65rem', py: 1.5 }}>Qty</TableCell>
+              <TableCell sx={{ ...kepabeananModernStyles.tableHeaderCell, width: 50, fontSize: '0.65rem', py: 1.5 }}>Sat</TableCell>
+              <TableCell sx={{ ...kepabeananModernStyles.tableHeaderCell, minWidth: 100, fontSize: '0.65rem', py: 1.5 }}>Alasan</TableCell>
+              <TableCell sx={{ ...kepabeananModernStyles.tableHeaderCell, minWidth: 70, textAlign: 'center', fontSize: '0.65rem', py: 1.5 }}>Tipe</TableCell>
+              <TableCell sx={{ ...kepabeananModernStyles.tableHeaderCell, minWidth: 90, textAlign: 'center', fontSize: '0.65rem', py: 1.5 }}>Disposisi</TableCell>
+              <TableCell sx={{ ...kepabeananModernStyles.tableHeaderCell, minWidth: 90, fontSize: '0.65rem', py: 1.5 }}>Ket</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
             {rows.length === 0 && !loading ? (
               <TableRow>
-                <TableCell colSpan={12} align="center" sx={{ py: 4 }}>
-                  <Typography color="textSecondary">Tidak ada data ditemukan</Typography>
+                <TableCell colSpan={11} sx={kepabeananModernStyles.tableNoData}>
+                  <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
+                    <RejectIcon sx={{ fontSize: 48, color: 'text.disabled' }} />
+                    <Typography variant="body1" color="textSecondary">
+                      Tidak ada data ditemukan
+                    </Typography>
+                    <Typography variant="caption" color="textSecondary">
+                      Coba ubah filter pencarian Anda
+                    </Typography>
+                  </Box>
                 </TableCell>
               </TableRow>
             ) : (
-              rows.map((row, idx) => {
-                const variance = (row.variance || 0);
-                const varianceColor = variance > 0 ? '#4caf50' : variance < 0 ? '#f44336' : '#999999';
-                return (
-                  <TableRow
-                    key={idx}
-                    hover
-                    sx={{
-                      '&:hover': { backgroundColor: 'rgba(103, 126, 234, 0.04)' },
-                      transition: 'all 0.2s ease'
-                    }}
-                  >
-                    <TableCell sx={{ py: 1.5, textAlign: 'center', fontWeight: 'bold', color: '#1976d2' }}>{idx + 1}</TableCell>
-                    <TableCell sx={{ py: 1.5, fontWeight: 'bold', fontFamily: 'monospace' }}>{row.item_code || ''}</TableCell>
-                    <TableCell sx={{ py: 1.5 }}>{row.item_name || ''}</TableCell>
-                    <TableCell sx={{ py: 1.5 }}>{row.unit || ''}</TableCell>
-                    <TableCell align="right" sx={{ py: 1.5, fontWeight: 'bold' }}>{(row.opening_balance || 0).toLocaleString()}</TableCell>
-                    <TableCell align="right" sx={{ py: 1.5, fontWeight: 'bold', color: '#4caf50' }}>{(row.inbound || 0).toLocaleString()}</TableCell>
-                    <TableCell align="right" sx={{ py: 1.5, fontWeight: 'bold', color: '#f44336' }}>{(row.outbound || 0).toLocaleString()}</TableCell>
-                    <TableCell align="right" sx={{ py: 1.5, fontWeight: 'bold' }}>{(row.adjustment || 0).toLocaleString()}</TableCell>
-                    <TableCell align="right" sx={{ py: 1.5, fontWeight: 'bold', color: '#9c27b0', backgroundColor: 'rgba(156, 39, 176, 0.05)' }}>{(row.book_balance || 0).toLocaleString()}</TableCell>
-                    <TableCell align="right" sx={{ py: 1.5, fontWeight: 'bold', color: '#9c27b0', backgroundColor: 'rgba(156, 39, 176, 0.05)' }}>{(row.physical_opname || 0).toLocaleString()}</TableCell>
-                    <TableCell align="right" sx={{ py: 1.5, fontWeight: 'bold', color: varianceColor }}>{(variance).toLocaleString()}</TableCell>
-                    <TableCell sx={{ py: 1.5 }}>{row.notes || ''}</TableCell>
-                  </TableRow>
-                );
-              })
+              rows.map((row, idx) => (
+                <TableRow key={idx} sx={kepabeananModernStyles.tableRow}>
+                  <TableCell sx={{ ...kepabeananModernStyles.tableCellBold, textAlign: 'center', color: '#f44336' }}>
+                    {idx + 1}
+                  </TableCell>
+                  <TableCell sx={kepabeananModernStyles.tableCell}>
+                    {row.date || '-'}
+                  </TableCell>
+                  <TableCell sx={kepabeananModernStyles.tableCellMono}>
+                    {row.reject_no || '-'}
+                  </TableCell>
+                  <TableCell sx={kepabeananModernStyles.tableCellMono}>
+                    {row.item_code || '-'}
+                  </TableCell>
+                  <TableCell sx={kepabeananModernStyles.tableCell}>
+                    {row.item_name || '-'}
+                  </TableCell>
+                  <TableCell sx={{ 
+                    ...kepabeananModernStyles.tableCellBold, 
+                    textAlign: 'right', 
+                    color: '#f44336' 
+                  }}>
+                    {(row.quantity || 0).toLocaleString()}
+                  </TableCell>
+                  <TableCell sx={kepabeananModernStyles.tableCell}>
+                    {row.unit || '-'}
+                  </TableCell>
+                  <TableCell sx={kepabeananModernStyles.tableCell}>
+                    {row.reject_reason || '-'}
+                  </TableCell>
+                  <TableCell sx={{ textAlign: 'center' }}>
+                    <Chip 
+                      label={row.reject_type || 'Unknown'} 
+                      size="small"
+                      sx={{
+                        fontWeight: 600,
+                        bgcolor: 'rgba(244, 67, 54, 0.1)',
+                        color: '#f44336',
+                        borderRadius: 1,
+                      }}
+                    />
+                  </TableCell>
+                  <TableCell sx={{ textAlign: 'center' }}>
+                    <Chip 
+                      label={row.disposition || 'Pending'} 
+                      size="small"
+                      sx={{
+                        fontWeight: 600,
+                        bgcolor: getDispositionBgColor(row.disposition),
+                        color: getDispositionColor(row.disposition),
+                        borderRadius: 1,
+                      }}
+                    />
+                  </TableCell>
+                  <TableCell sx={kepabeananModernStyles.tableCell}>
+                    {row.notes || '-'}
+                  </TableCell>
+                </TableRow>
+              ))
             )}
           </TableBody>
         </Table>

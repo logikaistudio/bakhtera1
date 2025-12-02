@@ -33,6 +33,9 @@ import {
   Fab,
   Tooltip,
   Autocomplete,
+  Switch,
+  FormControlLabel,
+  Checkbox,
 } from '@mui/material';
 import {
   Add as AddIcon,
@@ -43,10 +46,15 @@ import {
   PictureAsPdf as PdfIcon,
   Image as ImageIcon,
   Description as DocumentIcon,
+  Settings as SettingsIcon,
+  Sync as SyncIcon,
 } from '@mui/icons-material';
+import { InputAdornment } from '@mui/material';
 
 import dataSyncService from '../services/dataSync';
 import vendorService from '../services/vendorService';
+import BridgeStatCard from './BridgeStatCard';
+import warehouseInventoryAutoTrigger from '../services/warehouseInventoryAutoTrigger';
 
 // PDF Generation
 import jsPDF from 'jspdf';
@@ -184,6 +192,14 @@ const STATUS_OPTIONS = [
   { value: 'Proses BC', label: 'Proses BC' },
   { value: 'Inventory/Warehouse', label: 'Inventory/Warehouse' },
   { value: 'Exit', label: 'Exit' }
+];
+
+// Satuan options
+const SATUAN_OPTIONS = [
+  { value: 'set', label: 'Set' },
+  { value: 'lot', label: 'Lot' },
+  { value: 'pack', label: 'Pack' },
+  { value: 'mtr', label: 'Meter' }
 ];
 
 // Sample data for demonstration
@@ -542,6 +558,10 @@ const ConsignmentFormDialog = ({ open, onClose, onSave, consignment, loading }) 
     awbNumber: '',
     blNumber: '',
     shipper: '',
+    namaBarang: '',
+    satuan: '',
+    noPabean: '',
+    jenisDokumenPabean: '',
     asalBC: 'BC 2.3',
     asalLokasi: '',
     tujuanBC: 'BC 2.3',
@@ -551,6 +571,8 @@ const ConsignmentFormDialog = ({ open, onClose, onSave, consignment, loading }) 
     status: 'Baru Masuk',
     lokasi: '',
     keterangan: '',
+    nilai: '',
+    kurs: '',
     documents: []
   });
 
@@ -561,9 +583,13 @@ const ConsignmentFormDialog = ({ open, onClose, onSave, consignment, loading }) 
         ...consignment,
         noDokumen: consignment.noDokumen || '',
         tanggalDokumen: consignment.tanggalDokumen || '',
+        noPabean: consignment.noPabean || '',
+        jenisDokumenPabean: consignment.jenisDokumenPabean || '',
         quantity: consignment.quantity || { masuk: '', keluar: '' },
         dimensi: consignment.dimensi || { masuk: '', keluar: '' },
-        berat: consignment.berat || { masuk: '', keluar: '' }
+        berat: consignment.berat || { masuk: '', keluar: '' },
+        nilai: consignment.nilai || '',
+        kurs: consignment.kurs || 'IDR'
       });
     } else {
       // Reset for new entry
@@ -573,6 +599,10 @@ const ConsignmentFormDialog = ({ open, onClose, onSave, consignment, loading }) 
         awbNumber: '',
         blNumber: '',
         shipper: '',
+        namaBarang: '',
+        satuan: '',
+        noPabean: '',
+        jenisDokumenPabean: '',
         asalBC: 'BC 2.3',
         asalLokasi: '',
         tujuanBC: 'BC 2.3',
@@ -584,6 +614,8 @@ const ConsignmentFormDialog = ({ open, onClose, onSave, consignment, loading }) 
         status: 'Proses BC',
         lokasi: '',
         keterangan: '',
+        nilai: '',
+        kurs: '',
         quantity: { masuk: '', keluar: '' },
         dimensi: { masuk: '', keluar: '' },
         berat: { masuk: '', keluar: '' },
@@ -710,6 +742,40 @@ const ConsignmentFormDialog = ({ open, onClose, onSave, consignment, loading }) 
             </Grid>
             
             <Grid item xs={12} sm={6}>
+              <TextField
+                fullWidth
+                label="No. Pabean"
+                value={formData.noPabean}
+                onChange={(e) => handleChange('noPabean', e.target.value)}
+                placeholder="e.g., PIB-2024-001234"
+                helperText="Nomor dokumen Pabean (PIB/PEB/BC)"
+              />
+            </Grid>
+            
+            <Grid item xs={12} sm={6}>
+              <FormControl fullWidth>
+                <InputLabel>Jenis Dokumen Pabean</InputLabel>
+                <Select
+                  value={formData.jenisDokumenPabean || ''}
+                  onChange={(e) => handleChange('jenisDokumenPabean', e.target.value)}
+                  label="Jenis Dokumen Pabean"
+                >
+                  <MenuItem value="">-- Pilih Jenis --</MenuItem>
+                  <MenuItem value="PIB">PIB (Pemberitahuan Impor Barang)</MenuItem>
+                  <MenuItem value="PEB">PEB (Pemberitahuan Ekspor Barang)</MenuItem>
+                  <MenuItem value="BC 2.3">BC 2.3 - Pemasukan dari Luar Negeri</MenuItem>
+                  <MenuItem value="BC 2.5">BC 2.5 - Pengeluaran Untuk Dijual</MenuItem>
+                  <MenuItem value="BC 2.6.1">BC 2.6.1 - Pengeluaran Subkontrak</MenuItem>
+                  <MenuItem value="BC 2.6.2">BC 2.6.2 - Re-impor Subkontrak</MenuItem>
+                  <MenuItem value="BC 2.7">BC 2.7 - Transfer Antar TPPB</MenuItem>
+                  <MenuItem value="BC 3.0">BC 3.0 - Re-ekspor</MenuItem>
+                  <MenuItem value="BC 4.0">BC 4.0 - Pemasukan dari TLDDP</MenuItem>
+                  <MenuItem value="BC 4.1">BC 4.1 - Pengeluaran ke TLDDP</MenuItem>
+                </Select>
+              </FormControl>
+            </Grid>
+            
+            <Grid item xs={12} sm={6}>
               {consignment ? (
                 <Autocomplete
                   disabled
@@ -736,6 +802,35 @@ const ConsignmentFormDialog = ({ open, onClose, onSave, consignment, loading }) 
                   clearOnEscape
                 />
               )}
+            </Grid>
+            
+            <Grid item xs={12} sm={6}>
+              <TextField
+                fullWidth
+                label="Nama Barang"
+                value={formData.namaBarang || ''}
+                onChange={(e) => handleChange('namaBarang', e.target.value)}
+                placeholder="e.g., Electronic Components, Textile Materials"
+                helperText="Nama atau jenis barang"
+              />
+            </Grid>
+            
+            <Grid item xs={12} sm={6}>
+              <FormControl fullWidth>
+                <InputLabel>Satuan</InputLabel>
+                <Select
+                  value={formData.satuan || ''}
+                  onChange={(e) => handleChange('satuan', e.target.value)}
+                  label="Satuan"
+                >
+                  <MenuItem value="">-- Pilih Satuan --</MenuItem>
+                  {SATUAN_OPTIONS.map((option) => (
+                    <MenuItem key={option.value} value={option.value}>
+                      {option.label}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
             </Grid>
             
             <Grid item xs={12} sm={6}>
@@ -973,6 +1068,40 @@ const ConsignmentFormDialog = ({ open, onClose, onSave, consignment, loading }) 
                 onChange={(e) => handleChangeNested('berat', 'keluar', e.target.value)}
                 placeholder="e.g., 75"
               />
+            </Grid>
+
+            <Grid item xs={12} sm={6}>
+              <TextField
+                fullWidth
+                label="Nilai (Value) *"
+                type="number"
+                value={formData.nilai || ''}
+                onChange={(e) => handleChange('nilai', e.target.value)}
+                placeholder="e.g., 1000000"
+                required
+                InputProps={{
+                  startAdornment: <InputAdornment position="start">Rp</InputAdornment>,
+                  inputMode: 'numeric'
+                }}
+              />
+            </Grid>
+            
+            <Grid item xs={12} sm={6}>
+              <FormControl fullWidth required>
+                <InputLabel>Kurs (Exchange Rate) *</InputLabel>
+                <Select
+                  value={formData.kurs || ''}
+                  onChange={(e) => handleChange('kurs', e.target.value)}
+                  label="Kurs (Exchange Rate) *"
+                  required
+                >
+                  <MenuItem value="IDR">IDR (Indonesian Rupiah)</MenuItem>
+                  <MenuItem value="USD">USD (US Dollar)</MenuItem>
+                  <MenuItem value="EUR">EUR (Euro)</MenuItem>
+                  <MenuItem value="SGD">SGD (Singapore Dollar)</MenuItem>
+                  <MenuItem value="MYR">MYR (Malaysian Ringgit)</MenuItem>
+                </Select>
+              </FormControl>
             </Grid>
 
           </Grid>
@@ -1290,6 +1419,9 @@ const WarehouseManagement = () => {
   const [dispatchLoading, setDispatchLoading] = useState(false);
   const [notification, setNotification] = useState({ open: false, message: '', severity: 'success' });
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const [configDialogOpen, setConfigDialogOpen] = useState(false);
+  const [triggerConfig, setTriggerConfig] = useState(warehouseInventoryAutoTrigger.getConfig());
+  const [syncStats, setSyncStats] = useState(warehouseInventoryAutoTrigger.getSyncStats());
 
   // Load data
   const loadData = useCallback(() => {
@@ -1347,6 +1479,9 @@ const WarehouseManagement = () => {
     setLoading(true);
     try {
       let result;
+      let previousStatus = selectedConsignment ? selectedConsignment.status : null;
+      const statusChanged = previousStatus !== data.status;
+      
       if (selectedConsignment) {
         // Update existing consignment
         console.log('Updating consignment with ID:', selectedConsignment.id);
@@ -1372,6 +1507,50 @@ const WarehouseManagement = () => {
         result.tanggalMasuk = today;
         result.jamMasuk = new Date().toTimeString().split(' ')[0];
         warehouseService.update(result.id, result);
+      }
+      
+      // Auto-trigger tanggalKeluar if status is Exit
+      if (result && result.status === 'Exit' && !result.tanggalKeluar) {
+        console.log('Auto-setting tanggalKeluar for Exit status');
+        const today = new Date().toISOString().split('T')[0];
+        result.tanggalKeluar = today;
+        result.jamKeluar = new Date().toTimeString().split(' ')[0];
+        warehouseService.update(result.id, result);
+      }
+      
+      // Auto-trigger inventory sync if status changed to trigger status
+      if (statusChanged && warehouseInventoryAutoTrigger.shouldTriggerSync(data.status)) {
+        console.log('🔄 Status changed to trigger status, initiating auto-sync to inventory:', data.status);
+        
+        try {
+          const syncResult = await warehouseInventoryAutoTrigger.handleWarehouseStatusChange(result, data.status);
+          
+          if (syncResult.success) {
+            console.log('✅ Auto-sync to inventory successful:', syncResult);
+            // Add success notification
+            setNotification({ 
+              open: true, 
+              message: `Consignment berhasil diperbarui dan auto-sync ke inventory berhasil!`, 
+              severity: 'success' 
+            });
+          } else if (!syncResult.skipped) {
+            console.warn('⚠️ Auto-sync to inventory failed:', syncResult);
+            // Add warning notification but don't fail the main operation
+            setNotification({ 
+              open: true, 
+              message: `Consignment berhasil diperbarui, tapi auto-sync ke inventory gagal: ${syncResult.error}`, 
+              severity: 'warning' 
+            });
+          }
+        } catch (syncError) {
+          console.error('❌ Auto-sync error:', syncError);
+          // Don't fail the main operation, just log the error
+          setNotification({ 
+            open: true, 
+            message: `Consignment berhasil diperbarui. Auto-sync ke inventory mengalami error.`, 
+            severity: 'warning' 
+          });
+        }
       }
       
       // Close all dialogs
@@ -1449,6 +1628,76 @@ const WarehouseManagement = () => {
   const handleDeleteFromDetail = (consignment) => {
     setDetailDialogOpen(false);
     setConfirmDialog({ open: true, consignment });
+  };
+
+  // Configuration dialog handlers
+  const handleOpenConfig = () => {
+    setTriggerConfig(warehouseInventoryAutoTrigger.getConfig());
+    setSyncStats(warehouseInventoryAutoTrigger.getSyncStats());
+    setConfigDialogOpen(true);
+  };
+
+  const handleConfigChange = (field, value) => {
+    setTriggerConfig(prev => ({
+      ...prev,
+      [field]: value
+    }));
+  };
+
+  const handleTriggerStatusChange = (status, checked) => {
+    setTriggerConfig(prev => ({
+      ...prev,
+      triggerStatuses: checked 
+        ? [...prev.triggerStatuses, status]
+        : prev.triggerStatuses.filter(s => s !== status)
+    }));
+  };
+
+  const handleSaveConfig = () => {
+    const success = warehouseInventoryAutoTrigger.saveConfig(triggerConfig);
+    if (success) {
+      setSyncStats(warehouseInventoryAutoTrigger.getSyncStats());
+      setNotification({ 
+        open: true, 
+        message: 'Konfigurasi auto-sync berhasil disimpan!', 
+        severity: 'success' 
+      });
+      setConfigDialogOpen(false);
+    } else {
+      setNotification({ 
+        open: true, 
+        message: 'Gagal menyimpan konfigurasi auto-sync', 
+        severity: 'error' 
+      });
+    }
+  };
+
+  const handleResetConfig = () => {
+    if (window.confirm('Apakah Anda yakin ingin mengembalikan konfigurasi ke pengaturan default?')) {
+      const success = warehouseInventoryAutoTrigger.resetConfig();
+      if (success) {
+        setTriggerConfig(warehouseInventoryAutoTrigger.getConfig());
+        setNotification({ 
+          open: true, 
+          message: 'Konfigurasi berhasil dikembalikan ke default!', 
+          severity: 'success' 
+        });
+      }
+    }
+  };
+
+  const handleClearSyncHistory = () => {
+    if (window.confirm('Apakah Anda yakin ingin menghapus riwayat sinkronisasi? Tindakan ini tidak dapat dibatalkan.')) {
+      const success = warehouseInventoryAutoTrigger.clearSyncHistory();
+      if (success) {
+        setSyncStats(warehouseInventoryAutoTrigger.getSyncStats());
+        setNotification({ 
+          open: true, 
+          message: 'Riwayat sinkronisasi berhasil dihapus!', 
+          severity: 'success' 
+        });
+      }
+    }
   };
 
   // Dispatch consignment to inventory
@@ -1724,14 +1973,34 @@ const WarehouseManagement = () => {
     }
   };
 
+  // Get display status for barang masuk/keluar tables
+  const getDisplayStatus = (status) => {
+    switch (status) {
+      case 'Inventory/Warehouse': return 'Masuk Warehouse';
+      case 'Exit': return 'Exit';
+      case 'Proses BC': return 'Event';
+      default: return 'Event';
+    }
+  };
+
   return (
     <Box>
-      <Box display="flex" justifyContent="space-between" alignItems="center" mb={3}>
-        <Typography variant="h4" sx={{ fontWeight: 'bold' }}>
-          Warehouse Management
+      <Box mb={3}>
+        <Typography variant="h4" sx={{ fontWeight: 'bold', mb: 3, color: '#1976d2' }}>
+          📦 Warehouse Management
         </Typography>
-        <Box display="flex" gap={1}>
-          <Button variant="contained" startIcon={<AddIcon />} onClick={handleAdd}>
+        <Box display="flex" gap={1} flexWrap="wrap" alignItems="center">
+          <Button 
+            variant="contained" 
+            startIcon={<AddIcon />} 
+            onClick={handleAdd}
+            sx={{ 
+              borderRadius: 2,
+              textTransform: 'none',
+              fontWeight: 'bold',
+              boxShadow: '0 4px 8px rgba(0,0,0,0.15)'
+            }}
+          >
             Add New Entry
           </Button>
 
@@ -1780,35 +2049,133 @@ const WarehouseManagement = () => {
           >
             📋 Summary
           </Button>
+
+          <Button
+            variant="outlined"
+            size="small"
+            startIcon={<SettingsIcon />}
+            onClick={handleOpenConfig}
+            title="Configure Warehouse-Inventory Auto-Sync"
+            color="secondary"
+          >
+            🔗 Auto-Sync
+          </Button>
         </Box>
       </Box>
 
-      {/* Search */}
-      <Paper sx={{ p: 2, mb: 2 }}>
-          <TextField
+      {/* Search - Compact and Simple */}
+      <Paper sx={{ p: 1.5, mb: 2, borderRadius: 2 }}>
+        <TextField
           fullWidth
+          size="small"
           label="Search AWB, BL Number, or Shipper..."
           variant="outlined"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
+          sx={{ 
+            '& .MuiOutlinedInput-root': {
+              padding: '2px 8px',
+              '& fieldset': {
+                borderWidth: '1px',
+              },
+            },
+            '& .MuiInputLabel-root': {
+              transform: 'translate(14px, 9px) scale(1)',
+              '&.MuiInputLabel-shrink': {
+                transform: 'translate(14px, -6px) scale(0.75)',
+              }
+            }
+          }}
         />
       </Paper>
+
+      {/* Enhanced Statistics Cards - Matching Inventory Management Colors */}
+      <Grid container spacing={1.5} sx={{ mb: 3 }}>
+        <Grid item xs={12} sm={6} md={2.4} lg={2.4} xl={2.4}>
+          <BridgeStatCard 
+            title="Total Items" 
+            value={consignments.length} 
+            gradient="linear-gradient(135deg, #1976d2 0%, #42a5f5 100%)" 
+          />
+        </Grid>
+        
+        <Grid item xs={12} sm={6} md={2.4} lg={2.4} xl={2.4}>
+          <BridgeStatCard 
+            title="warehouse" 
+            value={consignments.filter(c => c.status === 'Inventory/Warehouse').length} 
+            gradient="linear-gradient(135deg, #f093fb 0%, #f5576c 100%)" 
+          />
+        </Grid>
+        
+        <Grid item xs={12} sm={6} md={2.4} lg={2.4} xl={2.4}>
+          <BridgeStatCard 
+            title="exit" 
+            value={consignments.filter(c => c.status === 'Exit').length} 
+            gradient="linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)" 
+          />
+        </Grid>
+        
+        <Grid item xs={12} sm={6} md={2.4} lg={2.4} xl={2.4}>
+          <BridgeStatCard 
+            title="Event" 
+            value={consignments.filter(c => {
+              const tanggal = c.tanggalMasuk ? new Date(c.tanggalMasuk) : (c.createdAt ? new Date(c.createdAt) : null);
+              if (!tanggal) return false;
+              const diffMs = Math.abs(new Date() - tanggal);
+              const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+              return diffDays > 60;
+            }).length} 
+            gradient="linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)" 
+          />
+        </Grid>
+      </Grid>
 
       {/* Data Umum + Barang Masuk / Barang Keluar layout */}
       <Box sx={{ width: '100%' }}>
         {/* Data Umum (full-width) */}
-        <Paper sx={{ p: 2, mb: 2, boxShadow: '0 1px 6px rgba(0,0,0,0.08)', borderRadius: 3 }}>
-          <Typography variant="h6" sx={{ mb: 1, fontWeight: '600' }}>Data Umum</Typography>
+        <Paper sx={{ 
+          p: 2, 
+          mb: 2, 
+          boxShadow: '0 2px 8px rgba(0,0,0,0.1)', 
+          borderRadius: 3,
+          overflow: 'hidden',
+          mx: 1
+        }}>
           <TableContainer>
             <Table size="small">
               <TableHead>
-                <TableRow sx={{ backgroundColor: '#fafafa' }}>
-                  <TableCell>No. Dokumen</TableCell>
-                  <TableCell>Tanggal</TableCell>
-                  <TableCell>AWB/BL</TableCell>
-                  <TableCell>Shipper</TableCell>
-                  <TableCell>Durasi Warehouse</TableCell>
-                  <TableCell>Keterangan</TableCell>
+                <TableRow sx={{
+                  backgroundColor: '#f8f9fa',
+                  '& .MuiTableCell-root': {
+                    borderBottom: 'none',
+                    paddingTop: '8px',
+                    paddingBottom: '8px',
+                  },
+                  '&:first-child td:first-child': {
+                    borderTopLeftRadius: '8px',
+                  },
+                  '&:first-child td:last-child': {
+                    borderTopRightRadius: '8px',
+                  }
+                }}>
+                  <TableCell sx={{ fontSize: '0.75rem', fontWeight: '600', width: '9%' }}>No. Dokumen</TableCell>
+                  <TableCell sx={{ fontSize: '0.75rem', fontWeight: '600', width: '7%' }}>Tanggal</TableCell>
+                  <TableCell sx={{
+                    fontSize: '0.75rem',
+                    fontWeight: '600',
+                    width: '12%',
+                    minWidth: '100px',
+                    maxWidth: '150px'
+                  }}>AWB/BL</TableCell>
+                  <TableCell sx={{ fontSize: '0.75rem', fontWeight: '600', width: '10%' }}>No. Pabean</TableCell>
+                  <TableCell sx={{ fontSize: '0.75rem', fontWeight: '600', width: '12%' }}>Shipper</TableCell>
+                  <TableCell sx={{ fontSize: '0.75rem', fontWeight: '600', width: '12%' }}>Nama Barang</TableCell>
+                  <TableCell sx={{ fontSize: '0.75rem', fontWeight: '600', width: '5%' }}>Durasi</TableCell>
+                  <TableCell sx={{ fontSize: '0.75rem', fontWeight: '600', width: '4%' }}>Kurs</TableCell>
+                  <TableCell sx={{ fontSize: '0.75rem', fontWeight: '600', width: '6%' }}>Nilai</TableCell>
+                  <TableCell sx={{ fontSize: '0.75rem', fontWeight: '600', width: '7%' }}>Jumlah</TableCell>
+                  <TableCell sx={{ fontSize: '0.75rem', fontWeight: '600', width: '5%' }}>Satuan</TableCell>
+                  <TableCell sx={{ fontSize: '0.75rem', fontWeight: '600', width: '7%' }}>Status</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -1830,22 +2197,154 @@ const WarehouseManagement = () => {
                   const durasiDays = parseInt(durasi) || 0;
                   const isDurationHigh = durasiDays > 60;
 
+                  const inventorySummary = (() => {
+                    try {
+                      const inventoryData = JSON.parse(localStorage.getItem('bridgeInventoryData') || '[]');
+                      const linkedItems = inventoryData.filter(item =>
+                        (item.warehouseId === c.id) ||
+                        (item.awb === c.awbNumber && c.awbNumber) ||
+                        (item.bl === c.blNumber && c.blNumber)
+                      );
+                      const totalQty = linkedItems.reduce((sum, item) => sum + (item.quantity || item.jumlah_sisa || 0), 0);
+                      return { linkedItems, totalQty };
+                    } catch (error) {
+                      return { linkedItems: [], totalQty: 0 };
+                    }
+                  })();
+
+                  const derivedJumlah = inventorySummary.linkedItems.length > 0
+                    ? inventorySummary.totalQty
+                    : (c.quantity?.masuk ?? c.quantity ?? null);
+
+                  const jumlahText = derivedJumlah === null || derivedJumlah === undefined
+                    ? '-'
+                    : new Intl.NumberFormat('id-ID').format(Number(derivedJumlah));
+
                   return (
-                    <TableRow key={c.id} hover onClick={() => handleView(c)} sx={{ cursor: 'pointer' }}>
-                      <TableCell>{c.id || '-'}</TableCell>
-                      <TableCell>{tanggal ? tanggal.toLocaleDateString('id-ID') : '-'}</TableCell>
-                      <TableCell>{(c.awbNumber || c.blNumber) ? `${c.awbNumber || '-'} / ${c.blNumber || '-'}` : '-'}</TableCell>
-                      <TableCell sx={{ minWidth: 180 }}>{c.shipper || c.vendor || c.consignee || '-'}</TableCell>
-                      <TableCell sx={{ color: isDurationHigh ? '#d32f2f' : 'inherit', fontWeight: isDurationHigh ? 'bold' : 'normal' }}>
+                    <TableRow 
+                      key={c.id} 
+                      hover 
+                      onClick={() => handleView(c)} 
+                      sx={{ 
+                        cursor: 'pointer',
+                        '&:hover': {
+                          backgroundColor: '#f5f5f5',
+                        },
+                        '&:last-child td': {
+                          borderBottom: 'none',
+                        }
+                      }}
+                    >
+                      <TableCell sx={{ fontSize: '0.75rem' }}>{c.id || '-'}</TableCell>
+                      <TableCell sx={{ fontSize: '0.75rem' }}>{tanggal ? tanggal.toLocaleDateString('id-ID') : '-'}</TableCell>
+                      <TableCell sx={{
+                        fontSize: '0.75rem',
+                        fontFamily: 'monospace',
+                        whiteSpace: 'normal',
+                        wordBreak: 'break-word',
+                        lineHeight: 1.4,
+                        minHeight: '40px',
+                        py: 1
+                      }}>
+                        {(c.awbNumber || c.blNumber) ? (
+                          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+                            <Box sx={{
+                              display: 'block',
+                              fontWeight: c.awbNumber ? '500' : 'normal',
+                              color: c.awbNumber ? '#1976d2' : 'inherit'
+                            }}>
+                              {c.awbNumber || '-'}
+                            </Box>
+                            <Box sx={{
+                              display: 'block',
+                              fontWeight: c.blNumber ? '500' : 'normal',
+                              color: c.blNumber ? '#1976d2' : 'inherit'
+                            }}>
+                              {c.blNumber || '-'}
+                            </Box>
+                          </Box>
+                        ) : '-'}
+                      </TableCell>
+                      <TableCell sx={{ fontSize: '0.75rem', fontFamily: 'monospace' }}>
+                        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.3 }}>
+                          <Box sx={{ fontWeight: '500', color: '#1976d2' }}>
+                            {c.noPabean || '-'}
+                          </Box>
+                          {c.jenisDokumenPabean && (
+                            <Chip
+                              label={c.jenisDokumenPabean}
+                              size="small"
+                              variant="outlined"
+                              sx={{
+                                fontSize: '0.65rem',
+                                height: '18px',
+                                '& .MuiChip-label': { px: 0.5 }
+                              }}
+                            />
+                          )}
+                        </Box>
+                      </TableCell>
+                      <TableCell sx={{ fontSize: '0.75rem' }}>{c.shipper || '-'}</TableCell>
+                      <TableCell sx={{ fontSize: '0.75rem' }}>{c.namaBarang || c.keterangan || '-'}</TableCell>
+                      <TableCell sx={{
+                        fontSize: '0.75rem', 
+                        color: isDurationHigh ? '#d32f2f' : 'inherit', 
+                        fontWeight: isDurationHigh ? 'bold' : 'normal' 
+                      }}>
                         {durasi}
                       </TableCell>
-                      <TableCell>{c.keterangan || '-'}</TableCell>
+                      <TableCell sx={{ fontSize: '0.75rem', fontWeight: 'bold', color: '#1976d2' }}>
+                        {c.kurs || 'IDR'}
+                      </TableCell>
+                      <TableCell sx={{ fontSize: '0.75rem', fontFamily: 'monospace', textAlign: 'right' }}>
+                        {c.nilai ? new Intl.NumberFormat('id-ID').format(c.nilai) : '0'}
+                      </TableCell>
+                      <TableCell sx={{ fontSize: '0.75rem', fontWeight: '600', textAlign: 'right' }}>
+                        {jumlahText}
+                      </TableCell>
+                      <TableCell sx={{ fontSize: '0.75rem' }}>
+                        {c.satuan || '-'}
+                      </TableCell>
+                      <TableCell sx={{ 
+                        fontSize: '0.75rem',
+                        py: 1
+                      }}>
+                        <Box sx={{ display: 'flex', justifyContent: 'flex-start', alignItems: 'center' }}>
+                          <Chip 
+                            label={c.status} 
+                            size="small"
+                            color={getStatusColor(c.status)}
+                            variant="outlined"
+                            sx={{ 
+                              height: '24px',
+                              fontSize: '0.7rem',
+                              '& .MuiChip-label': {
+                                px: 1
+                              }
+                            }}
+                          />
+                        </Box>
+                      </TableCell>
                     </TableRow>
                   );
                 })}
                 {filteredConsignments.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={6} align="center">Tidak ada data tersedia</TableCell>
+                  <TableCell colSpan={12} align="center" sx={{ fontSize: '0.875rem', color: 'text.secondary', py: 4 }}>
+                      <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
+                        <Typography variant="body2" color="textSecondary">
+                          Tidak ada data tersedia
+                        </Typography>
+                        <Button 
+                          variant="outlined" 
+                          size="small" 
+                          startIcon={<AddIcon />}
+                          onClick={handleAdd}
+                        >
+                          Tambah Data Baru
+                        </Button>
+                      </Box>
+                    </TableCell>
                   </TableRow>
                 )}
               </TableBody>
@@ -1853,82 +2352,7 @@ const WarehouseManagement = () => {
           </TableContainer>
         </Paper>
 
-        {/* Barang Masuk & Barang Keluar side-by-side */}
-        <Grid container spacing={2}>
-          <Grid item xs={12} md={6}>
-            <Paper sx={{ p: 2, boxShadow: '0 1px 6px rgba(0,0,0,0.08)', borderRadius: 3 }}>
-              <Typography variant="h6" sx={{ mb: 1, fontWeight: '600' }}>Barang Masuk</Typography>
-              <TableContainer>
-                <Table size="small">
-                  <TableHead>
-                    <TableRow sx={{ backgroundColor: '#fafafa' }}>
-                      <TableCell>Tanggal Masuk & Jam</TableCell>
-                      <TableCell>Lokasi Asal</TableCell>
-                      <TableCell>Jenis BC</TableCell>
-                      <TableCell>Quantity</TableCell>
-                      <TableCell>Dimensi</TableCell>
-                      <TableCell>Berat</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {filteredConsignments.map(c => (
-                      <TableRow key={`in-${c.id}`} hover onClick={() => handleView(c)} sx={{ cursor: 'pointer' }}>
-                        <TableCell>{c.tanggalMasuk ? new Date(c.tanggalMasuk).toLocaleString('id-ID') : (c.createdAt ? new Date(c.createdAt).toLocaleString('id-ID') : '-')}</TableCell>
-                        <TableCell>{c.asalLokasi || '-'}</TableCell>
-                        <TableCell>{c.asalBC || '-'}</TableCell>
-                        <TableCell>{c.quantity?.masuk ?? c.quantity ?? '-'}</TableCell>
-                        <TableCell>{c.dimensi?.masuk ?? c.dimensi ?? '-'}</TableCell>
-                        <TableCell>{c.berat?.masuk ?? c.berat ?? '-'}</TableCell>
-                      </TableRow>
-                    ))}
-                    {filteredConsignments.length === 0 && (
-                      <TableRow>
-                        <TableCell colSpan={6} align="center">Tidak ada barang masuk</TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            </Paper>
-          </Grid>
 
-          <Grid item xs={12} md={6}>
-            <Paper sx={{ p: 2, boxShadow: '0 1px 6px rgba(0,0,0,0.08)', borderRadius: 3 }}>
-              <Typography variant="h6" sx={{ mb: 1, fontWeight: '600' }}>Barang Keluar</Typography>
-              <TableContainer>
-                <Table size="small">
-                  <TableHead>
-                    <TableRow sx={{ backgroundColor: '#fafafa' }}>
-                      <TableCell>Tanggal Keluar & Jam</TableCell>
-                      <TableCell>Lokasi Tujuan</TableCell>
-                      <TableCell>Jenis BC</TableCell>
-                      <TableCell>Quantity</TableCell>
-                      <TableCell>Dimensi</TableCell>
-                      <TableCell>Berat</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {filteredConsignments.map(c => (
-                      <TableRow key={`out-${c.id}`} hover onClick={() => handleView(c)} sx={{ cursor: 'pointer' }}>
-                        <TableCell>{c.tanggalKeluar ? new Date(c.tanggalKeluar).toLocaleString('id-ID') : '-'}</TableCell>
-                        <TableCell>{c.tujuanLokasi || '-'}</TableCell>
-                        <TableCell>{c.tujuanBC || '-'}</TableCell>
-                        <TableCell>{c.quantity?.keluar ?? c.quantity ?? '-'}</TableCell>
-                        <TableCell>{c.dimensi?.keluar ?? c.dimensi ?? '-'}</TableCell>
-                        <TableCell>{c.berat?.keluar ?? c.berat ?? '-'}</TableCell>
-                      </TableRow>
-                    ))}
-                    {filteredConsignments.length === 0 && (
-                      <TableRow>
-                        <TableCell colSpan={6} align="center">Tidak ada barang keluar</TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            </Paper>
-          </Grid>
-        </Grid>
       </Box>
 
       {/* Form Dialog */}
@@ -1960,6 +2384,216 @@ const WarehouseManagement = () => {
         message={`Are you sure you want to delete this entry? This action cannot be undone.`}
         loading={loading}
       />
+
+      {/* Auto-Sync Configuration Dialog */}
+      <Dialog open={configDialogOpen} onClose={() => setConfigDialogOpen(false)} maxWidth="md" fullWidth>
+        <DialogTitle>
+          <Box display="flex" alignItems="center" gap={1}>
+            <SyncIcon color="primary" />
+            Warehouse-Inventory Auto-Sync Configuration
+          </Box>
+        </DialogTitle>
+        <DialogContent>
+          <Box sx={{ mt: 2 }}>
+            <Grid container spacing={3}>
+              
+              {/* Sync Statistics */}
+              <Grid item xs={12}>
+                <Card variant="outlined" sx={{ mb: 2 }}>
+                  <CardContent>
+                    <Typography variant="h6" gutterBottom>
+                      📊 Sync Statistics
+                    </Typography>
+                    <Grid container spacing={2}>
+                      <Grid item xs={6} sm={3}>
+                        <Box textAlign="center">
+                          <Typography variant="h4" color="primary">{syncStats.total}</Typography>
+                          <Typography variant="body2" color="textSecondary">Total Syncs</Typography>
+                        </Box>
+                      </Grid>
+                      <Grid item xs={6} sm={3}>
+                        <Box textAlign="center">
+                          <Typography variant="h4" color="success.main">{syncStats.successful}</Typography>
+                          <Typography variant="body2" color="textSecondary">Successful</Typography>
+                        </Box>
+                      </Grid>
+                      <Grid item xs={6} sm={3}>
+                        <Box textAlign="center">
+                          <Typography variant="h4" color="error.main">{syncStats.failed}</Typography>
+                          <Typography variant="body2" color="textSecondary">Failed</Typography>
+                        </Box>
+                      </Grid>
+                      <Grid item xs={6} sm={3}>
+                        <Box textAlign="center">
+                          <Typography variant="h4" color="info.main">{Math.round(syncStats.successRate)}%</Typography>
+                          <Typography variant="body2" color="textSecondary">Success Rate</Typography>
+                        </Box>
+                      </Grid>
+                    </Grid>
+                    {syncStats.lastSync && (
+                      <Typography variant="body2" color="textSecondary" sx={{ mt: 1 }}>
+                        Last Sync: {new Date(syncStats.lastSync).toLocaleString('id-ID')}
+                      </Typography>
+                    )}
+                  </CardContent>
+                </Card>
+              </Grid>
+
+              {/* Basic Settings */}
+              <Grid item xs={12}>
+                <Typography variant="h6" gutterBottom>
+                  ⚙️ Basic Settings
+                </Typography>
+              </Grid>
+              
+              <Grid item xs={12}>
+                <FormControlLabel
+                  control={
+                    <Switch
+                      checked={triggerConfig.enabled}
+                      onChange={(e) => handleConfigChange('enabled', e.target.checked)}
+                      color="primary"
+                    />
+                  }
+                  label="Enable Auto-Sync to Inventory"
+                />
+                <Typography variant="body2" color="textSecondary">
+                  Automatically sync warehouse data to Bridge-Inventory Management when status changes
+                </Typography>
+              </Grid>
+
+              <Grid item xs={12}>
+                <FormControlLabel
+                  control={
+                    <Switch
+                      checked={triggerConfig.notifyOnSync}
+                      onChange={(e) => handleConfigChange('notifyOnSync', e.target.checked)}
+                      color="primary"
+                    />
+                  }
+                  label="Show Notifications"
+                />
+                <Typography variant="body2" color="textSecondary">
+                  Display notifications when auto-sync events occur
+                </Typography>
+              </Grid>
+
+              {/* Trigger Statuses */}
+              <Grid item xs={12}>
+                <Typography variant="h6" gutterBottom sx={{ mt: 2 }}>
+                  🎯 Trigger Conditions
+                </Typography>
+                <Typography variant="body2" color="textSecondary" sx={{ mb: 2 }}>
+                  Select which warehouse status changes should trigger auto-sync to inventory:
+                </Typography>
+              </Grid>
+
+              {STATUS_OPTIONS.map((status) => (
+                <Grid item xs={12} sm={6} key={status.value}>
+                  <FormControlLabel
+                    control={
+                      <Checkbox
+                        checked={triggerConfig.triggerStatuses.includes(status.value)}
+                        onChange={(e) => handleTriggerStatusChange(status.value, e.target.checked)}
+                        disabled={!triggerConfig.enabled}
+                        color="primary"
+                      />
+                    }
+                    label={status.label}
+                  />
+                </Grid>
+              ))}
+
+              {/* Advanced Options */}
+              <Grid item xs={12}>
+                <Typography variant="h6" gutterBottom sx={{ mt: 2 }}>
+                  🔧 Advanced Options
+                </Typography>
+              </Grid>
+
+              <Grid item xs={12}>
+                <FormControlLabel
+                  control={
+                    <Switch
+                      checked={triggerConfig.mapQuantityFromWarehouse}
+                      onChange={(e) => handleConfigChange('mapQuantityFromWarehouse', e.target.checked)}
+                      disabled={!triggerConfig.enabled}
+                      color="primary"
+                    />
+                  }
+                  label="Auto-map Quantities from Warehouse"
+                />
+                <Typography variant="body2" color="textSecondary">
+                  Automatically extract quantity information from warehouse data (masuk/berat fields)
+                </Typography>
+              </Grid>
+
+              <Grid item xs={12} sm={6}>
+                <TextField
+                  fullWidth
+                  label="Default Mutation Type"
+                  value={triggerConfig.defaultMutationType}
+                  onChange={(e) => handleConfigChange('defaultMutationType', e.target.value)}
+                  disabled={!triggerConfig.enabled}
+                  helperText="Mutation type to use for auto-synced records"
+                />
+              </Grid>
+
+              <Grid item xs={12} sm={6}>
+                <FormControl fullWidth disabled={!triggerConfig.enabled}>
+                  <InputLabel>Auto-Dispatch</InputLabel>
+                  <Select
+                    value={triggerConfig.autoDispatch ? 'yes' : 'no'}
+                    onChange={(e) => handleConfigChange('autoDispatch', e.target.value === 'yes')}
+                    label="Auto-Dispatch"
+                  >
+                    <MenuItem value="no">No</MenuItem>
+                    <MenuItem value="yes">Yes</MenuItem>
+                  </Select>
+                  <Typography variant="body2" color="textSecondary" sx={{ mt: 1 }}>
+                    Automatically dispatch to inventory after sync
+                  </Typography>
+                </FormControl>
+              </Grid>
+
+            </Grid>
+          </Box>
+        </DialogContent>
+        <DialogActions>
+          <Box display="flex" justifyContent="space-between" width="100%">
+            <Box>
+              <Button
+                variant="outlined"
+                color="warning"
+                onClick={handleResetConfig}
+                size="small"
+              >
+                Reset to Default
+              </Button>
+              <Button
+                variant="outlined"
+                color="error"
+                onClick={handleClearSyncHistory}
+                size="small"
+                sx={{ ml: 1 }}
+              >
+                Clear History
+              </Button>
+            </Box>
+            <Box>
+              <Button onClick={() => setConfigDialogOpen(false)}>Cancel</Button>
+              <Button
+                onClick={handleSaveConfig}
+                variant="contained"
+                disabled={!triggerConfig.enabled && triggerConfig.triggerStatuses.length === 0}
+                sx={{ ml: 1 }}
+              >
+                Save Configuration
+              </Button>
+            </Box>
+          </Box>
+        </DialogActions>
+      </Dialog>
 
       {/* Notification */}
       <Snackbar

@@ -578,6 +578,48 @@ const dataSyncService = {
       console.error('Error saving warehouse data:', error);
       return false;
     }
+  },
+
+  // Clear all inventory-related data comprehensively
+  clearAllInventoryData: () => {
+    try {
+      console.log('🗑️ Starting comprehensive inventory data clearing via dataSyncService...');
+      
+      // Clear all inventory-related localStorage keys
+      const inventoryKeys = [
+        'bridgeInventoryData',
+        'bridgeInventory',
+        'bridgeUnifiedInventory',
+        'bridge_inventory_update',
+        'bridgeMutations',
+        'bridgePendingSync',
+        'bridge_inventory_data_cache',
+        'bridgeCustomers', // Clear customer data too
+        'bridgeVendorData', // Clear vendor data too
+        'bridgePICList' // Clear PIC list
+      ];
+      
+      let clearedKeys = 0;
+      inventoryKeys.forEach(key => {
+        const currentValue = localStorage.getItem(key);
+        if (currentValue) {
+          console.log(`🗑️ Clearing localStorage key: ${key}`);
+          localStorage.removeItem(key);
+          clearedKeys++;
+        }
+      });
+      
+      // Clear service layer data
+      dataSyncService.setInventoryData([]);
+      dataSyncService.setCustomerData([]);
+      dataSyncService.setVendorData([]);
+      
+      console.log(`✅ Cleared ${clearedKeys} localStorage keys and service data`);
+      return true;
+    } catch (error) {
+      console.error('❌ Error clearing inventory data via dataSyncService:', error);
+      return false;
+    }
   }
 };
 

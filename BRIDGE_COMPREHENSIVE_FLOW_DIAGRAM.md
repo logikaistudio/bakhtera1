@@ -193,7 +193,7 @@
 ```
 📦 bridgeUnifiedInventory
 ├── Fixed Data (AWB, BL, Item Details)
-│   ├── no_pengajuan (auto-generated)
+│   ├── no_dokumen (auto-generated)
 │   ├── awb, bl, kode_barang, nama_barang
 │   ├── pemilik, shipper, hs_code
 │   └── fob_value, cif_value, no_peijinan_bea_cukai

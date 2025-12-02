@@ -35,7 +35,7 @@ try {
   });
   
   console.log('✅ Item created successfully');
-  console.log(`   No. Pengajuan: ${newItem.no_pengajuan}`);
+  console.log(`   No. Dokumen: ${newItem.no_dokumen}`);
   console.log(`   Quantity: ${newItem.jumlah_masuk} in, ${newItem.jumlah_keluar} out, ${newItem.jumlah_sisa} sisa`);
   
   // Store ID for next tests

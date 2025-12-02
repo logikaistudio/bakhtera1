@@ -256,7 +256,7 @@ app.post('/api/kepabeanan/movements', async (req, res) => {
       'sender_name', 'item_code', 'item_name', 'qty', 'unit', 'value_amount', 
       'value_currency', 'movement_type', 'source', 'note', 'created_at',
       // Inventory management fields
-      'no_pengajuan', 'no_peijinan_bea_cukai', 'kode_barang', 'nama_barang',
+      'no_dokumen', 'no_peijinan_bea_cukai', 'kode_barang', 'nama_barang',
       'jumlah_masuk', 'jumlah_keluar', 'jumlah_sisa', 'status_barang',
       'tanggal_status', 'jam_status', 'pic_status', 'nomor_dokumen_pendukung',
       'jenis_dokumen_pendukung', 'area', 'row_field', 'rack', 'lokasi',
@@ -297,7 +297,7 @@ app.put('/api/kepabeanan/movements/:id', async (req, res) => {
       'sender_name', 'item_code', 'item_name', 'qty', 'unit', 'value_amount',
       'value_currency', 'movement_type', 'source', 'note',
       // Inventory management fields
-      'no_pengajuan', 'no_peijinan_bea_cukai', 'kode_barang', 'nama_barang',
+      'no_dokumen', 'no_peijinan_bea_cukai', 'kode_barang', 'nama_barang',
       'jumlah_masuk', 'jumlah_keluar', 'jumlah_sisa', 'status_barang',
       'tanggal_status', 'jam_status', 'pic_status', 'nomor_dokumen_pendukung',
       'jenis_dokumen_pendukung', 'area', 'row_field', 'rack', 'lokasi',
@@ -399,6 +399,59 @@ app.post('/api/inventory/migrate_bridge', async (req, res) => {
     res.json({ ok: true, migrated: entries.length });
   } catch (err) {
     console.error('migrate_bridge error', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// GET reject movements
+app.get('/api/kepabeanan/reports/reject', async (req, res) => {
+  try {
+    const { start, end, type } = req.query;
+    let sql = `SELECT * FROM movements WHERE status_barang LIKE '%reject%' OR status_barang LIKE '%Reject%' OR status_barang LIKE '%scrap%' OR status_barang LIKE '%Scrap%'`;
+    const params = [];
+    if (type) {
+      sql += ` AND LOWER(status_barang) LIKE ?`;
+      params.push(`%${String(type).toLowerCase()}%`);
+    }
+    if (start) {
+      sql += ` AND doc_date >= ?`;
+      params.push(start);
+    }
+    if (end) {
+      sql += ` AND doc_date <= ?`;
+      params.push(end);
+    }
+    const rows = await runQueryAll(sql, params);
+    
+    // Process rows to match the expected format for RejectReport
+    const processedRows = rows.map((row, idx) => ({
+      date: row.tanggal_status || row.doc_date || '-',
+      reject_no: `RJT-${String(idx + 1).padStart(4, '0')}`,
+      item_code: row.kode_barang || row.item_code || '-',
+      item_name: row.nama_barang || row.item_name || '-',
+      quantity: Number(row.jumlah_sisa) || Number(row.qty) || 0,
+      unit: row.unit || 'PCS',
+      reject_reason: row.description || row.note || row.reject_reason || 'Quality issue',
+      reject_type: row.status_barang || 'Quality',
+      disposition: row.disposition || 'Pending',
+      notes: row.notes || row.note || '-'
+    }));
+    
+    const summary = {
+      total: processedRows.length,
+      totalQuantity: processedRows.reduce((sum, r) => sum + (r.quantity || 0), 0),
+      byType: {}
+    };
+    
+    // Calculate byType summary
+    processedRows.forEach(r => {
+      const type = r.reject_type || 'Unknown';
+      summary.byType[type] = (summary.byType[type] || 0) + 1;
+    });
+    
+    res.json({ rows: processedRows, summary });
+  } catch (err) {
+    console.error(err);
     res.status(500).json({ error: 'Internal server error' });
   }
 });

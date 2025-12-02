@@ -7,8 +7,9 @@ const MUTATION_STORAGE_KEY = 'bridgeMutationTracking';
 
 const CONDITIONS = {
   BAIK: 'baik',
-  RUSAK: 'rusak', 
-  HILANG: 'hilang'
+  RUSAK: 'rusak',
+  HABIS_PAKAI: 'habis_pakai',
+  PENJUALAN_DN: 'penjualan_dn'
 };
 
 const MUTATION_TYPES = {
@@ -218,7 +219,8 @@ const mutationTrackingService = {
         conditionCounts: {
           baik: mutations.filter(m => m.condition === CONDITIONS.BAIK).length,
           rusak: mutations.filter(m => m.condition === CONDITIONS.RUSAK).length,
-          hilang: mutations.filter(m => m.condition === CONDITIONS.HILANG).length
+          habis_pakai: mutations.filter(m => m.condition === CONDITIONS.HABIS_PAKAI).length,
+          penjualan_dn: mutations.filter(m => m.condition === CONDITIONS.PENJUALAN_DN).length
         },
         picActivity: {},
         documentsCount: mutations.reduce((sum, m) => sum + (m.documents?.length || 0), 0)
@@ -240,7 +242,7 @@ const mutationTrackingService = {
         reExportCount: 0,
         tppbLainCount: 0,
         penjualanDalamNegeriCount: 0,
-        conditionCounts: { baik: 0, rusak: 0, hilang: 0 },
+        conditionCounts: { baik: 0, rusak: 0, habis_pakai: 0, penjualan_dn: 0 },
         picActivity: {},
         documentsCount: 0
       };

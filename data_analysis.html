@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Data Analysis</title>
+</head>
+<body>
+    <h1>Data Consistency Analysis</h1>
+    <pre id="output"></pre>
+    
+    <script>
+        function analyzeData() {
+            const output = document.getElementById('output');
+            
+            try {
+                // Get warehouse data
+                const warehouseData = JSON.parse(localStorage.getItem('warehouseData') || '{}');
+                const warehouseConsignments = warehouseData.consignments || [];
+                
+                // Get inventory data
+                const inventoryData = JSON.parse(localStorage.getItem('bridgeInventory') || '[]');
+                
+                // Analysis
+                let result = '=== WAREHOUSE DATA ===\n';
+                result += 'Total warehouse consignments: ' + warehouseConsignments.length + '\n\n';
+                
+                const inventoryStatusItems = warehouseConsignments.filter(c => c.status === 'Inventory/Warehouse');
+                result += 'Items with "Inventory/Warehouse" status: ' + inventoryStatusItems.length + '\n';
+                inventoryStatusItems.forEach(item => {
+                    result += '- ID: ' + item.id + ' AWB: ' + item.awbNumber + ' BL: ' + item.blNumber + ' Shipper: ' + item.shipper + '\n';
+                });
+                
+                result += '\n=== INVENTORY DATA ===\n';
+                result += 'Total inventory items: ' + inventoryData.length + '\n';
+                inventoryData.forEach(item => {
+                    result += '- ID: ' + item.id + ' AWB: ' + item.awb + ' BL: ' + item.bl + ' Nama: ' + item.nama_barang + '\n';
+                });
+                
+                result += '\n=== INCONSISTENCY ANALYSIS ===\n';
+                
+                // Check each warehouse item with inventory status
+                inventoryStatusItems.forEach(warehouseItem => {
+                    const matchingInventory = inventoryData.find(inv => 
+                        (inv.awb === warehouseItem.awbNumber && inv.bl === warehouseItem.blNumber) ||
+                        inv.warehouseId === warehouseItem.id
+                    );
+                    
+                    if (matchingInventory) {
+                        result += '✓ Match found for warehouse item ' + warehouseItem.id + '\n';
+                        result += '  Warehouse - AWB: ' + warehouseItem.awbNumber + ', BL: ' + warehouseItem.blNumber + ', Shipper: ' + warehouseItem.shipper + '\n';
+                        result += '  Inventory - AWB: ' + matchingInventory.awb + ', BL: ' + matchingInventory.bl + ', Nama: ' + matchingInventory.nama_barang + '\n';
+                        
+                        // Check for data inconsistencies
+                        if (warehouseItem.shipper !== matchingInventory.pemilik) {
+                            result += '  ⚠️ INCONSISTENCY: Shipper mismatch - WH: "' + warehouseItem.shipper + '" vs INV: "' + matchingInventory.pemilik + '"\n';
+                        }
+                        if (warehouseItem.keterangan !== matchingInventory.nama_barang) {
+                            result += '  ⚠️ INCONSISTENCY: Description mismatch - WH: "' + warehouseItem.keterangan + '" vs INV: "' + matchingInventory.nama_barang + '"\n';
+                        }
+                    } else {
+                        result += '✗ NO MATCH for warehouse item ' + warehouseItem.id + ' (AWB: ' + warehouseItem.awbNumber + ', BL: ' + warehouseItem.blNumber + ')\n';
+                    }
+                });
+                
+                // Check for orphaned inventory items
+                result += '\n=== ORPHANED INVENTORY ITEMS ===\n';
+                inventoryData.forEach(inventoryItem => {
+                    const matchingWarehouse = warehouseConsignments.find(wh => 
+                        (wh.awbNumber === inventoryItem.awb && wh.blNumber === inventoryItem.bl) ||
+                        wh.id === inventoryItem.warehouseId
+                    );
+                    
+                    if (!matchingWarehouse) {
+                        result += '⚠️ Orphaned inventory item: ' + inventoryItem.id + ' (AWB: ' + inventoryItem.awb + ', BL: ' + inventoryItem.bl + ')\n';
+                    }
+                });
+                
+            } catch (error) {
+                result = 'Error: ' + error.message;
+            }
+            
+            output.textContent = result;
+            console.log(result);
+        }
+        
+        // Run analysis when page loads
+        window.addEventListener('load', analyzeData);
+    </script>
+</body>
+</html>

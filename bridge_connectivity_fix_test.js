@@ -57,7 +57,7 @@ function testInventorySavingFallbacks() {
   try {
     const mockInventoryItem = {
       id: 'test-inv-1',
-      no_pengajuan: 'BBR-TEST-001',
+      no_dokumen: 'BBR-TEST-001',
       nama_barang: 'Test Product',
       pemilik: 'Test Customer',
       jumlah_masuk: 100,

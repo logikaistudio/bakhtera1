@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Setup Inventory Test Data</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            cursor: pointer;
+            background-color: #1976d2;
+            color: white;
+            border: none;
+            border-radius: 4px;
+        }
+        button:hover {
+            background-color: #1565c0;
+        }
+        pre {
+            background-color: #f5f5f5;
+            padding: 10px;
+            border-radius: 4px;
+            overflow-x: auto;
+        }
+        .success { color: green; }
+        .error { color: red; }
+    </style>
+</head>
+<body>
+    <h1>Setup Inventory Test Data</h1>
+    
+    <div>
+        <button onclick="setupWarehouseData()">1. Setup Warehouse Data</button>
+        <button onclick="setupInventoryData()">2. Setup Inventory Data</button>
+        <button onclick="setupAllData()">Setup All Data</button>
+        <button onclick="clearAllData()">Clear All Data</button>
+        <button onclick="viewCurrentData()">View Current Data</button>
+    </div>
+    
+    <div id="status"></div>
+    <pre id="output"></pre>
+    
+    <script>
+        function log(message, isError = false) {
+            const statusDiv = document.getElementById('status');
+            statusDiv.innerHTML = `<p class="${isError ? 'error' : 'success'}">${message}</p>`;
+        }
+        
+        function showOutput(data) {
+            const outputPre = document.getElementById('output');
+            outputPre.textContent = JSON.stringify(data, null, 2);
+        }
+        
+        function setupWarehouseData() {
+            const warehouseData = {
+                consignments: [
+                    {
+                        id: 'WH-TEST-001',
+                        noDokumen: 'DOC-2024-001',
+                        tanggalDokumen: '2024-11-01',
+                        awbNumber: 'AWB-TEST-001',
+                        blNumber: 'BL-TEST-001',
+                        noPabean: 'PIB-2024-00001',
+                        jenisDokumenPabean: 'BC 2.3',
+                        shipper: 'PT. Test Shipper',
+                        asalBC: 'BC 2.3',
+                        asalLokasi: 'China',
+                        tujuanBC: 'BC 2.3',
+                        tujuanLokasi: 'Jakarta',
+                        tanggalMasuk: '2024-11-05',
+                        jamMasuk: '10:30',
+                        status: 'Inventory/Warehouse',
+                        lokasi: 'Gudang A, Zona 1',
+                        keterangan: 'HS: 8517.62.00 - Electronics',
+                        nilai: 50000000,
+                        kurs: 'IDR',
+                        quantity: { masuk: 100, keluar: 0 },
+                        berat: { masuk: 500, keluar: 0 },
+                        dimensi: { masuk: '120x80x60 cm', keluar: '' },
+                        documents: [],
+                        createdAt: new Date().toISOString(),
+                        updatedAt: new Date().toISOString()
+                    },
+                    {
+                        id: 'WH-TEST-002',
+                        noDokumen: 'DOC-2024-002',
+                        tanggalDokumen: '2024-11-10',
+                        awbNumber: 'AWB-TEST-002',
+                        blNumber: 'BL-TEST-002',
+                        noPabean: 'PIB-2024-00002',
+                        jenisDokumenPabean: 'BC 2.3',
+                        shipper: 'PT. Example Corp',
+                        asalBC: 'BC 2.3',
+                        asalLokasi: 'Japan',
+                        tujuanBC: 'BC 2.3',
+                        tujuanLokasi: 'Surabaya',
+                        tanggalMasuk: '2024-11-15',
+                        jamMasuk: '14:00',
+                        status: 'Inventory/Warehouse',
+                        lokasi: 'Gudang B, Zona 2',
+                        keterangan: 'HS: 9403.60.00 - Furniture',
+                        nilai: 75000000,
+                        kurs: 'IDR',
+                        quantity: { masuk: 50, keluar: 0 },
+                        berat: { masuk: 1000, keluar: 0 },
+                        dimensi: { masuk: '200x100x80 cm', keluar: '' },
+                        documents: [],
+                        createdAt: new Date().toISOString(),
+                        updatedAt: new Date().toISOString()
+                    }
+                ]
+            };
+            
+            localStorage.setItem('warehouseData', JSON.stringify(warehouseData));
+            log('✅ Warehouse data has been set up with 2 entries (status: Inventory/Warehouse)');
+            showOutput(warehouseData);
+        }
+        
+        function setupInventoryData() {
+            const inventoryData = [
+                {
+                    id: 'INV-TEST-001',
+                    warehouseId: 'WH-TEST-001',
+                    no_dokumen: 'DOC-2024-001',
+                    tanggal: '2024-11-05',
+                    awb: 'AWB-TEST-001',
+                    bl: 'BL-TEST-001',
+                    no_pabean: 'PIB-2024-00001',
+                    jenis_dokumen_pabean: 'BC 2.3',
+                    kode_barang: 'ELEC-001',
+                    nama_barang: 'Electronic Components',
+                    jumlah_masuk: 100,
+                    jumlah_keluar: 20,
+                    jumlah_sisa: 80,
+                    satuan: 'PCS',
+                    berat: 500,
+                    dimensi: '120x80x60 cm',
+                    lokasi: 'Gudang A, Zona 1',
+                    keterangan: 'HS: 8517.62.00 - Electronics',
+                    pic: 'John Doe',
+                    shipper: 'PT. Test Shipper',
+                    status: 'WAREHOUSE',
+                    mutations: [
+                        {
+                            id: 'MUT-001',
+                            tanggal: '2024-11-05',
+                            tipe: 'IN',
+                            jumlah: 100,
+                            no_dokumen: 'DOC-2024-001',
+                            keterangan: 'Barang masuk dari warehouse',
+                            pic: 'John Doe'
+                        },
+                        {
+                            id: 'MUT-002',
+                            tanggal: '2024-11-10',
+                            tipe: 'OUT',
+                            jumlah: 20,
+                            no_dokumen: 'BC25-001',
+                            keterangan: 'Pengeluaran untuk penjualan lokal',
+                            pic: 'Jane Doe'
+                        }
+                    ],
+                    createdAt: new Date().toISOString(),
+                    updatedAt: new Date().toISOString()
+                },
+                {
+                    id: 'INV-TEST-002',
+                    warehouseId: 'WH-TEST-002',
+                    no_dokumen: 'DOC-2024-002',
+                    tanggal: '2024-11-15',
+                    awb: 'AWB-TEST-002',
+                    bl: 'BL-TEST-002',
+                    no_pabean: 'PIB-2024-00002',
+                    jenis_dokumen_pabean: 'BC 2.3',
+                    kode_barang: 'FURN-001',
+                    nama_barang: 'Office Furniture',
+                    jumlah_masuk: 50,
+                    jumlah_keluar: 10,
+                    jumlah_sisa: 40,
+                    satuan: 'UNIT',
+                    berat: 1000,
+                    dimensi: '200x100x80 cm',
+                    lokasi: 'Gudang B, Zona 2',
+                    keterangan: 'HS: 9403.60.00 - Furniture',
+                    pic: 'Mike Smith',
+                    shipper: 'PT. Example Corp',
+                    status: 'WAREHOUSE',
+                    mutations: [
+                        {
+                            id: 'MUT-003',
+                            tanggal: '2024-11-15',
+                            tipe: 'IN',
+                            jumlah: 50,
+                            no_dokumen: 'DOC-2024-002',
+                            keterangan: 'Barang masuk dari warehouse',
+                            pic: 'Mike Smith'
+                        },
+                        {
+                            id: 'MUT-004',
+                            tanggal: '2024-11-20',
+                            tipe: 'OUT',
+                            jumlah: 10,
+                            no_dokumen: 'BC25-002',
+                            keterangan: 'Pengeluaran untuk transfer',
+                            pic: 'Mike Smith'
+                        }
+                    ],
+                    createdAt: new Date().toISOString(),
+                    updatedAt: new Date().toISOString()
+                },
+                {
+                    id: 'INV-TEST-003',
+                    warehouseId: 'WH-TEST-001',
+                    no_dokumen: 'DOC-2024-001',
+                    tanggal: '2024-11-05',
+                    awb: 'AWB-TEST-001',
+                    bl: 'BL-TEST-001',
+                    no_pabean: 'PIB-2024-00001',
+                    jenis_dokumen_pabean: 'BC 2.3',
+                    kode_barang: 'ELEC-002',
+                    nama_barang: 'Electronic Cables',
+                    jumlah_masuk: 200,
+                    jumlah_keluar: 50,
+                    jumlah_sisa: 150,
+                    satuan: 'ROLL',
+                    berat: 100,
+                    dimensi: '50x50x30 cm',
+                    lokasi: 'Gudang A, Zona 1',
+                    keterangan: 'HS: 8544.42.00 - Cables',
+                    pic: 'John Doe',
+                    shipper: 'PT. Test Shipper',
+                    status: 'WAREHOUSE',
+                    mutations: [
+                        {
+                            id: 'MUT-005',
+                            tanggal: '2024-11-05',
+                            tipe: 'IN',
+                            jumlah: 200,
+                            no_dokumen: 'DOC-2024-001',
+                            keterangan: 'Barang masuk dari warehouse',
+                            pic: 'John Doe'
+                        },
+                        {
+                            id: 'MUT-006',
+                            tanggal: '2024-11-12',
+                            tipe: 'OUT',
+                            jumlah: 50,
+                            no_dokumen: 'BC25-003',
+                            keterangan: 'Pengeluaran untuk produksi',
+                            pic: 'Jane Doe'
+                        }
+                    ],
+                    createdAt: new Date().toISOString(),
+                    updatedAt: new Date().toISOString()
+                }
+            ];
+            
+            localStorage.setItem('bridgeInventoryData', JSON.stringify(inventoryData));
+            log('✅ Inventory data has been set up with 3 items (with mutations)');
+            showOutput(inventoryData);
+        }
+        
+        function setupAllData() {
+            setupWarehouseData();
+            setTimeout(() => {
+                setupInventoryData();
+                log('✅ All data has been set up successfully!');
+            }, 100);
+        }
+        
+        function clearAllData() {
+            localStorage.removeItem('warehouseData');
+            localStorage.removeItem('bridgeInventoryData');
+            localStorage.removeItem('bridgeInventory');
+            log('✅ All data has been cleared');
+            showOutput({});
+        }
+        
+        function viewCurrentData() {
+            const warehouseData = JSON.parse(localStorage.getItem('warehouseData') || '{}');
+            const inventoryData = JSON.parse(localStorage.getItem('bridgeInventoryData') || '[]');
+            const bridgeInventory = JSON.parse(localStorage.getItem('bridgeInventory') || '[]');
+            
+            const allData = {
+                warehouseData,
+                bridgeInventoryData: inventoryData,
+                bridgeInventory
+            };
+            
+            log(`📊 Found: ${warehouseData.consignments?.length || 0} warehouse entries, ${inventoryData.length} inventory items`);
+            showOutput(allData);
+        }
+    </script>
+</body>
+</html>

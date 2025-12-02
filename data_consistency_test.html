@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Data Consistency Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .test-section { margin: 20px 0; padding: 15px; border: 1px solid #ccc; border-radius: 5px; }
+        .success { color: green; }
+        .error { color: red; }
+        .warning { color: orange; }
+        button { margin: 5px; padding: 8px 15px; }
+        pre { background: #f5f5f5; padding: 10px; border-radius: 3px; overflow-x: auto; }
+        .log { background: #000; color: #0f0; padding: 10px; border-radius: 3px; font-family: monospace; height: 200px; overflow-y: auto; }
+    </style>
+</head>
+<body>
+    <h1>🧪 Data Consistency Test Suite</h1>
+    
+    <div class="test-section">
+        <h2>Test Setup</h2>
+        <button onclick="setupTestData()">Setup Test Data</button>
+        <button onclick="clearTestData()">Clear Test Data</button>
+        <div id="setupStatus"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>Data Analysis</h2>
+        <button onclick="runAnalysis()">Analyze Data Consistency</button>
+        <div id="analysisResults"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>Fix Test</h2>
+        <button onclick="testFix()">Test Data Consistency Fix</button>
+        <div id="fixResults"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>Before Fix</h2>
+        <div>
+            <h3>Warehouse Data (Inventory/Warehouse Status)</h3>
+            <pre id="warehouseBefore"></pre>
+        </div>
+        <div>
+            <h3>Inventory Data</h3>
+            <pre id="inventoryBefore"></pre>
+        </div>
+    </div>
+    
+    <div class="test-section">
+        <h2>After Fix</h2>
+        <div>
+            <h3>Warehouse Data</h3>
+            <pre id="warehouseAfter"></pre>
+        </div>
+        <div>
+            <h3>Inventory Data</h3>
+            <pre id="inventoryAfter"></pre>
+        </div>
+    </div>
+    
+    <div class="test-section">
+        <h2>Test Logs</h2>
+        <div class="log" id="testLogs"></div>
+    </div>
+
+    <script>
+        let testLogs = [];
+        
+        function log(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            const logMessage = `[${timestamp}] ${message}`;
+            testLogs.push(logMessage);
+            
+            const logElement = document.getElementById('testLogs');
+            const span = document.createElement('div');
+            span.className = type;
+            span.textContent = logMessage;
+            logElement.appendChild(span);
+            logElement.scrollTop = logElement.scrollHeight;
+        }
+
+        function setupTestData() {
+            log('🚀 Setting up test data...');
+            
+            try {
+                // Clear existing data
+                localStorage.removeItem('warehouseData');
+                localStorage.removeItem('bridgeInventoryData');
+                localStorage.removeItem('bridgeInventory');
+                
+                // Create test warehouse data with 2 items having "Inventory/Warehouse" status
+                const warehouseData = {
+                    consignments: [
+                        {
+                            id: 'WH-TEST-001',
+                            awbNumber: 'AWB-TEST-001',
+                            blNumber: 'BL-TEST-001',
+                            shipper: 'Test Shipper A',
+                            status: 'Inventory/Warehouse',
+                            keterangan: 'HS: 8517.62.00 - Electronics Component A',
+                            lokasi: 'Gudang A, Zona 1, Rack B-05',
+                            quantity: { masuk: 100, keluar: 0 },
+                            berat: { masuk: 50.5, keluar: 0 },
+                            tanggalMasuk: '2024-11-30',
+                            jamMasuk: '09:00'
+                        },
+                        {
+                            id: 'WH-TEST-002',
+                            awbNumber: 'AWB-TEST-002',
+                            blNumber: 'BL-TEST-002',
+                            shipper: 'Test Shipper B',
+                            status: 'Inventory/Warehouse',
+                            keterangan: 'HS: 8471.30.00 - Computer Parts',
+                            lokasi: 'Gudang B, Zona 2, Rack C-10',
+                            quantity: { masuk: 200, keluar: 0 },
+                            berat: { masuk: 75.2, keluar: 0 },
+                            tanggalMasuk: '2024-11-30',
+                            jamMasuk: '10:30'
+                        }
+                    ]
+                };
+                
+                // Create inventory data with only 1 matching item and some inconsistencies
+                const inventoryData = [
+                    {
+                        id: 'INV-TEST-001',
+                        warehouseId: 'WH-TEST-001',
+                        awb: 'AWB-TEST-001',
+                        bl: 'BL-TEST-001',
+                        nama_barang: 'Wrong Name', // This should be "Electronics Component A"
+                        pemilik: '', // This should be "Test Shipper A"
+                        jumlah_masuk: 0, // This should be 100
+                        area: '', // This should be "A"
+                        createdAt: new Date().toISOString(),
+                        updatedAt: new Date().toISOString()
+                    }
+                    // Note: Missing inventory record for WH-TEST-002
+                ];
+                
+                // Save test data
+                localStorage.setItem('warehouseData', JSON.stringify(warehouseData));
+                localStorage.setItem('bridgeInventoryData', JSON.stringify(inventoryData));
+                localStorage.setItem('bridgeInventory', JSON.stringify(inventoryData));
+                
+                log('✅ Test data setup completed');
+                log(`📦 Warehouse items: ${warehouseData.consignments.length}`);
+                log(`📋 Inventory items: ${inventoryData.length}`);
+                
+                updateBeforeAfterData();
+                updateSetupStatus();
+                
+            } catch (error) {
+                log(`❌ Setup failed: ${error.message}`, 'error');
+            }
+        }
+        
+        function clearTestData() {
+            localStorage.removeItem('warehouseData');
+            localStorage.removeItem('bridgeInventoryData');
+            localStorage.removeItem('bridgeInventory');
+            
+            log('🗑️ Test data cleared');
+            updateBeforeAfterData();
+            updateSetupStatus();
+        }
+        
+        function updateSetupStatus() {
+            const warehouseData = localStorage.getItem('warehouseData');
+            const inventoryData = localStorage.getItem('bridgeInventoryData');
+            
+            const status = document.getElementById('setupStatus');
+            if (warehouseData && inventoryData) {
+                const warehouse = JSON.parse(warehouseData);
+                const inventory = JSON.parse(inventoryData);
+                status.innerHTML = `
+                    <span class="success">✅ Test data loaded</span><br>
+                    Warehouse items: ${warehouse.consignments?.length || 0}<br>
+                    Inventory items: ${inventory.length || 0}
+                `;
+            } else {
+                status.innerHTML = '<span class="error">❌ No test data</span>';
+            }
+        }
+        
+        function runAnalysis() {
+            log('🔍 Running data consistency analysis...');
+            
+            try {
+                const warehouseData = JSON.parse(localStorage.getItem('warehouseData') || '{}');
+                const inventoryData = JSON.parse(localStorage.getItem('bridgeInventoryData') || '[]');
+                
+                const warehouseConsignments = warehouseData.consignments || [];
+                const inventoryItems = inventoryData || [];
+                
+                const warehouseInventoryItems = warehouseConsignments.filter(c => c.status === 'Inventory/Warehouse');
+                
+                log(`📦 Warehouse items with "Inventory/Warehouse" status: ${warehouseInventoryItems.length}`);
+                log(`📋 Total inventory items: ${inventoryItems.length}`);
+                
+                const inconsistencies = [];
+                
+                warehouseInventoryItems.forEach(warehouseItem => {
+                    const matchingInventory = inventoryItems.find(inv => 
+                        inv.warehouseId === warehouseItem.id ||
+                        (inv.awb === warehouseItem.awbNumber && inv.bl === warehouseItem.blNumber)
+                    );
+                    
+                    if (!matchingInventory) {
+                        log(`❌ Missing inventory record for warehouse item: ${warehouseItem.id}`, 'error');
+                        inconsistencies.push({
+                            warehouseId: warehouseItem.id,
+                            type: 'missing_inventory_record',
+                            severity: 'critical'
+                        });
+                    } else {
+                        log(`✅ Found inventory record for warehouse item: ${warehouseItem.id}`);
+                        
+                        const issues = [];
+                        
+                        // Check for data mismatches
+                        if (warehouseItem.shipper !== matchingInventory.pemilik) {
+                            issues.push(`Shipper mismatch: "${warehouseItem.shipper}" vs "${matchingInventory.pemilik}"`);
+                        }
+                        
+                        if (warehouseItem.keterangan !== matchingInventory.nama_barang) {
+                            issues.push(`Name mismatch: "${warehouseItem.keterangan}" vs "${matchingInventory.nama_barang}"`);
+                        }
+                        
+                        if ((warehouseItem.quantity?.masuk || 0) !== (matchingInventory.jumlah_masuk || 0)) {
+                            issues.push(`Quantity mismatch: ${warehouseItem.quantity?.masuk} vs ${matchingInventory.jumlah_masuk}`);
+                        }
+                        
+                        // Check for missing critical fields
+                        const missingFields = [];
+                        if (!matchingInventory.pemilik) missingFields.push('pemilik');
+                        if (!matchingInventory.nama_barang) missingFields.push('nama_barang');
+                        if (!matchingInventory.area) missingFields.push('area');
+                        
+                        if (missingFields.length > 0) {
+                            issues.push(`Missing fields: ${missingFields.join(', ')}`);
+                        }
+                        
+                        if (issues.length > 0) {
+                            inconsistencies.push({
+                                warehouseId: warehouseItem.id,
+                                inventoryId: matchingInventory.id,
+                                issues
+                            });
+                        }
+                    }
+                });
+                
+                const resultsDiv = document.getElementById('analysisResults');
+                resultsDiv.innerHTML = `
+                    <h3>Analysis Results</h3>
+                    <p><strong>Found ${inconsistencies.length} inconsistencies:</strong></p>
+                    <ul>
+                        ${inconsistencies.map(inc => 
+                            `<li><strong>${inc.warehouseId}:</strong> ${inc.type === 'missing_inventory_record' ? 'Missing inventory record' : inc.issues.join(', ')}</li>`
+                        ).join('')}
+                    </ul>
+                    ${inconsistencies.length > 0 ? 
+                        '<p class="warning">⚠️ Click "Test Data Consistency Fix" to resolve these issues.</p>' : 
+                        '<p class="success">✅ No inconsistencies found!</p>'
+                    }
+                `;
+                
+                log(`📊 Analysis completed. Found ${inconsistencies.length} inconsistencies`);
+                
+            } catch (error) {
+                log(`❌ Analysis failed: ${error.message}`, 'error');
+            }
+        }
+        
+        function testFix() {
+            log('🔧 Testing data consistency fix...');
+            
+            try {
+                const warehouseData = JSON.parse(localStorage.getItem('warehouseData') || '{}');
+                const inventoryData = JSON.parse(localStorage.getItem('bridgeInventoryData') || '[]');
+                
+                const warehouseConsignments = warehouseData.consignments || [];
+                const inventoryItems = inventoryData || [];
+                
+                const warehouseInventoryItems = warehouseConsignments.filter(c => c.status === 'Inventory/Warehouse');
+                const fixesApplied = [];
+                
+                warehouseInventoryItems.forEach(warehouseItem => {
+                    const existingIndex = inventoryItems.findIndex(inv => 
+                        inv.warehouseId === warehouseItem.id ||
+                        (inv.awb === warehouseItem.awbNumber && inv.bl === warehouseItem.blNumber)
+                    );
+                    
+                    if (existingIndex === -1) {
+                        // Create new inventory record
+                        const newInventoryItem = {
+                            id: `INV-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`,
+                            warehouseId: warehouseItem.id,
+                            awb: warehouseItem.awbNumber,
+                            bl: warehouseItem.blNumber,
+                            nama_barang: warehouseItem.keterangan,
+                            pemilik: warehouseItem.shipper,
+                            jumlah_masuk: warehouseItem.quantity?.masuk || 0,
+                            jumlah_keluar: warehouseItem.quantity?.keluar || 0,
+                            jumlah_sisa: (warehouseItem.quantity?.masuk || 0) - (warehouseItem.quantity?.keluar || 0),
+                            area: extractAreaFromLocation(warehouseItem.lokasi),
+                            createdAt: new Date().toISOString(),
+                            updatedAt: new Date().toISOString()
+                        };
+                        
+                        inventoryItems.push(newInventoryItem);
+                        fixesApplied.push(`Created inventory record for ${warehouseItem.id}`);
+                        log(`✅ Created inventory record for warehouse item: ${warehouseItem.id}`);
+                        
+                    } else {
+                        // Update existing inventory record
+                        const updatedItem = inventoryItems[existingIndex];
+                        const changes = [];
+                        
+                        if (updatedItem.pemilik !== warehouseItem.shipper) {
+                            updatedItem.pemilik = warehouseItem.shipper;
+                            changes.push('pemilik');
+                        }
+                        
+                        if (updatedItem.nama_barang !== warehouseItem.keterangan) {
+                            updatedItem.nama_barang = warehouseItem.keterangan;
+                            changes.push('nama_barang');
+                        }
+                        
+                        if (updatedItem.jumlah_masuk !== (warehouseItem.quantity?.masuk || 0)) {
+                            updatedItem.jumlah_masuk = warehouseItem.quantity?.masuk || 0;
+                            updatedItem.jumlah_sisa = updatedItem.jumlah_masuk - (updatedItem.jumlah_keluar || 0);
+                            changes.push('jumlah_masuk');
+                        }
+                        
+                        if (!updatedItem.area) {
+                            updatedItem.area = extractAreaFromLocation(warehouseItem.lokasi);
+                            changes.push('area');
+                        }
+                        
+                        updatedItem.updatedAt = new Date().toISOString();
+                        
+                        if (changes.length > 0) {
+                            fixesApplied.push(`Updated ${warehouseItem.id}: ${changes.join(', ')}`);
+                            log(`🔧 Updated inventory record ${warehouseItem.id}: ${changes.join(', ')}`);
+                        }
+                    }
+                });
+                
+                // Save updated inventory data
+                localStorage.setItem('bridgeInventoryData', JSON.stringify(inventoryItems));
+                localStorage.setItem('bridgeInventory', JSON.stringify(inventoryItems));
+                
+                const resultsDiv = document.getElementById('fixResults');
+                resultsDiv.innerHTML = `
+                    <h3>Fix Results</h3>
+                    <p><strong>Applied ${fixesApplied.length} fixes:</strong></p>
+                    <ul>
+                        ${fixesApplied.map(fix => `<li>${fix}</li>`).join('')}
+                    </ul>
+                    <p class="success">✅ Data consistency fix completed!</p>
+                `;
+                
+                log(`✅ Fix completed. Applied ${fixesApplied.length} fixes`);
+                
+                // Update after data
+                updateBeforeAfterData();
+                
+            } catch (error) {
+                log(`❌ Fix failed: ${error.message}`, 'error');
+            }
+        }
+        
+        function extractAreaFromLocation(lokasi) {
+            if (!lokasi) return 'A';
+            const match = lokasi.match(/Gudang\s+([A-Z])/i);
+            return match ? match[1].toUpperCase() : 'A';
+        }
+        
+        function updateBeforeAfterData() {
+            // Update before data
+            const warehouseBefore = localStorage.getItem('warehouseData');
+            const inventoryBefore = localStorage.getItem('bridgeInventoryData');
+            
+            document.getElementById('warehouseBefore').textContent = warehouseBefore || 'No data';
+            document.getElementById('inventoryBefore').textContent = inventoryBefore || 'No data';
+            
+            // Update after data (same as before for now, will be different after fix)
+            document.getElementById('warehouseAfter').textContent = warehouseBefore || 'No data';
+            document.getElementById('inventoryAfter').textContent = inventoryBefore || 'No data';
+        }
+        
+        // Initialize
+        window.addEventListener('load', function() {
+            log('🚀 Data Consistency Test Suite loaded');
+            updateSetupStatus();
+            updateBeforeAfterData();
+        });
+    </script>
+</body>
+</html>

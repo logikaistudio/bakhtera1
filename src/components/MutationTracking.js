@@ -325,10 +325,27 @@ const MutationTracking = ({ onNotification }) => {
         return 'success';
       case CONDITIONS.RUSAK:
         return 'error';
-      case CONDITIONS.HILANG:
+      case CONDITIONS.HABIS_PAKAI:
         return 'warning';
+      case CONDITIONS.PENJUALAN_DN:
+        return 'info';
       default:
         return 'default';
+    }
+  };
+
+  const getConditionLabel = (condition) => {
+    switch (condition) {
+      case CONDITIONS.BAIK:
+        return 'Baik';
+      case CONDITIONS.RUSAK:
+        return 'Rusak';
+      case CONDITIONS.HABIS_PAKAI:
+        return 'Habis Pakai';
+      case CONDITIONS.PENJUALAN_DN:
+        return 'Penjualan DN';
+      default:
+        return condition;
     }
   };
 
@@ -457,16 +474,17 @@ const MutationTracking = ({ onNotification }) => {
           </Grid>
           <Grid item xs={12} md={2}>
             <FormControl fullWidth>
-              <InputLabel>Condition</InputLabel>
+              <InputLabel>Kondisi</InputLabel>
               <Select
                 value={selectedCondition}
                 onChange={(e) => setSelectedCondition(e.target.value)}
-                label="Condition"
+                label="Kondisi"
               >
-                <MenuItem value="all">All Conditions</MenuItem>
+                <MenuItem value="all">Semua Kondisi</MenuItem>
                 <MenuItem value={CONDITIONS.BAIK}>Baik</MenuItem>
                 <MenuItem value={CONDITIONS.RUSAK}>Rusak</MenuItem>
-                <MenuItem value={CONDITIONS.HILANG}>Hilang</MenuItem>
+                <MenuItem value={CONDITIONS.HABIS_PAKAI}>Habis Pakai</MenuItem>
+                <MenuItem value={CONDITIONS.PENJUALAN_DN}>Penjualan DN</MenuItem>
               </Select>
             </FormControl>
           </Grid>
@@ -505,8 +523,8 @@ const MutationTracking = ({ onNotification }) => {
                     primary={`${mutation.itemName} (${mutation.quantity} units)`}
                     secondary={`${mutation.awb || mutation.bl} • ${mutation.pic} • ${new Date(mutation.timestamp).toLocaleString('id-ID')}`}
                   />
-                  <Chip 
-                    label={mutation.condition} 
+                  <Chip
+                    label={getConditionLabel(mutation.condition)}
                     color={getConditionColor(mutation.condition)}
                     size="small"
                   />
@@ -593,7 +611,7 @@ const MutationTracking = ({ onNotification }) => {
                 </TableCell>
                 <TableCell>
                   <Chip
-                    label={mutation.condition}
+                    label={getConditionLabel(mutation.condition)}
                     color={getConditionColor(mutation.condition)}
                     size="small"
                   />
@@ -661,15 +679,16 @@ const MutationTracking = ({ onNotification }) => {
             
             <Grid item xs={12} md={6}>
               <FormControl fullWidth>
-                <InputLabel>Condition</InputLabel>
+                <InputLabel>Kondisi Item</InputLabel>
                 <Select
                   value={mutationForm.condition}
                   onChange={handleInputChange('condition')}
-                  label="Condition"
+                  label="Kondisi Item"
                 >
-                  <MenuItem value={CONDITIONS.BAIK}>Baik (Good)</MenuItem>
+                  <MenuItem value={CONDITIONS.BAIK}>Baik (Good Condition)</MenuItem>
                   <MenuItem value={CONDITIONS.RUSAK}>Rusak (Damaged)</MenuItem>
-                  <MenuItem value={CONDITIONS.HILANG}>Hilang (Missing)</MenuItem>
+                  <MenuItem value={CONDITIONS.HABIS_PAKAI}>Habis Pakai (Consumable)</MenuItem>
+                  <MenuItem value={CONDITIONS.PENJUALAN_DN}>Penjualan DN (Domestic Sales)</MenuItem>
                 </Select>
               </FormControl>
             </Grid>
@@ -905,7 +924,7 @@ const MutationTracking = ({ onNotification }) => {
               <Card>
                 <CardContent>
                   <Typography variant="h6" gutterBottom>
-                    Condition Analysis
+                    Analisis Kondisi Item
                   </Typography>
                   <Box>
                     <Box display="flex" justifyContent="space-between" mb={1}>
@@ -925,9 +944,16 @@ const MutationTracking = ({ onNotification }) => {
                     <Box display="flex" justifyContent="space-between" mb={1}>
                       <Box display="flex" alignItems="center" gap={1}>
                         <Box width={12} height={12} bgcolor="warning.main" borderRadius={1} />
-                        <span>Hilang (Missing):</span>
+                        <span>Habis Pakai (Consumable):</span>
                       </Box>
-                      <strong>{stats.conditionCounts.hilang}</strong>
+                      <strong>{stats.conditionCounts.habis_pakai}</strong>
+                    </Box>
+                    <Box display="flex" justifyContent="space-between" mb={1}>
+                      <Box display="flex" alignItems="center" gap={1}>
+                        <Box width={12} height={12} bgcolor="info.main" borderRadius={1} />
+                        <span>Penjualan DN (Domestic Sales):</span>
+                      </Box>
+                      <strong>{stats.conditionCounts.penjualan_dn}</strong>
                     </Box>
                   </Box>
                 </CardContent>

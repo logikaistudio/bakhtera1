@@ -208,7 +208,7 @@ class MutationDashboardService {
         'Item': mutation.itemName,
         'Quantity': mutation.quantity,
         'PIC': mutation.pic,
-        'Condition': mutation.condition,
+        'Kondisi': this.getConditionLabel(mutation.condition),
         'AWB/BL': mutation.awb || mutation.bl || '',
         'No. Dokumen': mutation.documentNumber || '',
         'Lokasi': mutation.location || '',
@@ -230,6 +230,17 @@ class MutationDashboardService {
       'PENJUALAN_DALAM_NEGERI': 'Penjualan Dalam Negeri'
     };
     return labels[type] || type;
+  }
+
+  // Get condition label in Indonesian
+  getConditionLabel(condition) {
+    const labels = {
+      'baik': 'Baik',
+      'rusak': 'Rusak',
+      'habis_pakai': 'Habis Pakai',
+      'penjualan_dn': 'Penjualan DN'
+    };
+    return labels[condition] || condition;
   }
 }
 

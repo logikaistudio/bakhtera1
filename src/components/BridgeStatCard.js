@@ -7,7 +7,7 @@ const BridgeStatCard = ({ title, value, gradient, icon, changeText }) => {
     <Card sx={{
       position: 'relative',
       height: '100%',
-      minHeight: 120,
+      minHeight: 90,
       background: bg,
       color: 'common.white',
       borderRadius: 2,
@@ -21,7 +21,7 @@ const BridgeStatCard = ({ title, value, gradient, icon, changeText }) => {
         background: 'linear-gradient(rgba(0,0,0,0.18), rgba(0,0,0,0.18))',
         pointerEvents: 'none'
       }} />
-      <CardContent sx={{ p: 2.5, position: 'relative' }}>
+      <CardContent sx={{ p: 1.5, position: 'relative' }}>
         <Box display="flex" alignItems="center" justifyContent="space-between">
           <Box>
             <Typography variant="subtitle2" sx={{
